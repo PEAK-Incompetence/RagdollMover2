@@ -34,17 +34,19 @@ function TOOL:LeftClick(tr)
 	})
 
 	if pl:KeyDown(IN_USE) and tr.HitPos then
-		RagdollPoser.Data:SetOffset(pl, tr.HitPos)
+		if SERVER then
+			RagdollPoser.Data:SetOffset(pl, tr.HitPos)
+		end
 		return true
 	end
 
 	local entity = tr.Entity
 
-	if IsValid(entity) and not entity:CPPICanTool(pl, self.Mode) then
+	if CLIENT then
 		return false
 	end
 
-	if CLIENT then
+	if IsValid(entity) and not entity:CPPICanTool(pl, self.Mode) then
 		return false
 	end
 

@@ -730,8 +730,6 @@ local function onKeyPress(actions, key)
 end
 hook.Add("RagdollPoser_Input_KeyPress", "RagdollPoser_Constraints_Toggle", onKeyPress)
 
---- TODO: where should i put constraint UI? in a separate window? in a tab on the control panel? or in a separate tool?
-
 RagdollPoser.Networking.UpdateConstraint = RagdollPoser.Networking.DefineSender("UpdateConstraint")
 RagdollPoser.Networking.UpdateConstraints = RagdollPoser.Networking.DefineSender("UpdateConstraints")
 RagdollPoser.Networking.ClearConstraints = RagdollPoser.Networking.DefineSender("ClearConstraints")

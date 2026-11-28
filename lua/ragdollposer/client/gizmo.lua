@@ -927,9 +927,7 @@ local function sendSubPose(selection)
 		end
 	end
 
-	-- pyraMid of geez! uhh
-	-- FIXME: why did A.I. make this?
-	-- Oh, so that it will track entities from lock bones or bonemerge or IKs. bro
+	-- This track entities from lock bones or bonemerge or IKs
 	local entityIndex = 1
 	while entityIndex <= #entities do
 		local entity = entities[entityIndex]

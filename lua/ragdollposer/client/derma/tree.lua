@@ -63,7 +63,7 @@ function PANEL:BindNodeInput(node)
 	if IsValid(node.Label) then
 		local labelOnMousePressed = node.Label.OnMousePressed
 		node.Label.OnMousePressed = function(label, mouseCode)
-			if mouseCode == MOUSE_MIDDLE or (mouseCode == MOUSE_LEFT and input.IsControlDown()) then
+			if mouseCode == MOUSE_MIDDLE then
 				self:StartPanning()
 				return
 			end
@@ -151,7 +151,6 @@ end
 function PANEL:ExpandTo(bExpand) end
 
 function PANEL:SetExpanded(bExpand)
-
 	-- The top most node shouldn't react to this.
 end
 

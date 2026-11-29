@@ -525,6 +525,18 @@ local function addBoneNode(parentNode, entity, bone, boneName, boneType)
 	child:SetIcon(child.boneIcon)
 	child:SetExpanded(true, false)
 
+	-- DTree_Node label's original perform layout would size the nodes to cover the right hand side of
+	-- its parent. Let's try resizing it back to its own contents. That way, the user can still use
+	-- control-click to pan around, and if they want to control-select a node, they need the mouse
+	-- over it explicitly. 11/29/2026
+	local oldLayout = child.PerformLayout
+	function child:PerformLayout()
+		if oldLayout then
+			oldLayout(self)
+		end
+		self.Label:SizeToContentsX()
+	end
+
 	function child:TestHover()
 		hook.Run("RagdollPoser_Selection_Hover", bone, entity)
 	end
@@ -582,6 +594,7 @@ local function addBoneNode(parentNode, entity, bone, boneName, boneType)
 
 			RagdollPoser.Selection:SelectGroup(selection, input.IsControlDown())
 		else
+			print(input.IsControlDown())
 			RagdollPoser.Selection:SelectOne(bone, entity, input.IsControlDown())
 		end
 	end

@@ -319,7 +319,9 @@ function MGR:CreateEntities()
 		entity:SetupBones()
 		self.ClientBoneCallbacks[client] = client:AddCallback("BuildBonePositions", clientBoneManipulator)
 		local modelInfo = util.GetModelInfo(entity:GetModel())
-		local isStaticProp = modelInfo.StaticProp
+		-- 11/30/2026: ModelInfo goes nil for a certain model class of bonemerged items.
+		-- Which one?
+		local isStaticProp = modelInfo and modelInfo.StaticProp
 		if isStaticProp then
 			-- Static props bone manipulators build bone positions, so we get hook to do that for us.
 			table.insert(self.StaticProps, client)

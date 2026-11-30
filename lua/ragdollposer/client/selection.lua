@@ -233,12 +233,12 @@ end
 
 local min, max = math.min, math.max
 ---Find the distance from a point to a line **segment**
----@param x0 integer
----@param y0 integer
----@param x1 integer
----@param y1 integer
----@param x2 integer
----@param y2 integer
+---@param x0 integer mouse x
+---@param y0 integer mouse y
+---@param x1 integer bone1 x
+---@param y1 integer bone1 y
+---@param x2 integer bone2 x
+---@param y2 integer bone2 y
 function MGR:RaycastBoneLine(x0, y0, x1, y1, x2, y2)
 	local dx = x2 - x1
 	local dy = y2 - y1

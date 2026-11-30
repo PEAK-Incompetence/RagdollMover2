@@ -1116,9 +1116,28 @@ local function openConstraintBrowser(MGR)
 			label:SetText(tab[#tab])
 		end
 
+		function fileBrowser:OnRightClick(filePath, selectedPanel)
+			local menu = DermaMenu()
+			menu:AddOption("#tool.ragdollposer.constraint.browser.delete", function()
+				local tab = string.Split(filePath, "/")
+				local name = tab[#tab]
+				Derma_Query(language.FormatPhrase("#tool.ragdollposer.constraint.delete.warning", name),
+					"#tool.ragdollposer.warning",
+					"#tool.ragdollposer.delete", function()
+						local success = file.Delete(filePath, "DATA")
+						if success then
+							fileBrowser:SetCurrentFolder(fileBrowser:GetCurrentFolder())
+						else
+							RagdollPoser.Log("Failed to delete constraint preset at ", filePath)
+						end
+					end, "#tool.ragdollposer.cancel")
+			end)
+			menu:Open()
+		end
+
 		function label:OnChange()
 			local currentPath = fileBrowser:GetCurrentFolder()
-			selectedPath = currentPath .. "/" .. label:GetValue() .. ".txt"
+			selectedPath = currentPath .. "/" .. label:GetValue()
 		end
 
 		local function loadCallback(success, errMsg)
@@ -1177,9 +1196,17 @@ local function openConstraintBrowser(MGR)
 			local function doSave()
 				local selected = MGR.EntitySelector.selected
 				if IsValid(selected) then
+					local targetPath = selectedPath
+					-- Make sure we have our extension
+					if not string.EndsWith(targetPath, ".txt") then
+						targetPath = targetPath .. ".txt"
+					end
 					local entity = RagdollPoser.Entity:GetEntityFromClient(selected)
 					local constraints = RagdollPoser.Constraints:GetConstraintStack(entity)
-					local result, msg = RagdollPoser.File:SaveConstraintPreset(constraints, selectedPath)
+					local result, msg = RagdollPoser.File:SaveConstraintPreset(constraints, targetPath)
+					if result then
+						fileBrowser:SetCurrentFolder(fileBrowser:GetCurrentFolder())
+					end
 				end
 			end
 

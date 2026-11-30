@@ -228,7 +228,7 @@ function Base:ConstructUI(entry, props, state) end
 
 function Base:ValidateBoneName()
 	if self.State.boneName and IsValid(self.State.target) then
-		self.State.bone = self.State.target:LookupBone(self.State.boneName)
+		self.State.bone = self.State.target:LookupBone(self.State.boneName) or -1
 	end
 end
 

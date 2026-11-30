@@ -355,8 +355,6 @@ local function sendSubPoseResponse()
 	end
 	entityBuffer = {}
 
-	-- TODO: Update the client entity if we don't have stretching enabled
-
 	local selection = RagdollPoser.Selection:GetSelection()
 	MGR:SetTransformFromSelection(selection)
 	hook.Run("RagdollPoser_Gizmo_Transformed")

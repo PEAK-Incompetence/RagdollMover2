@@ -141,7 +141,8 @@ local function initializeDirectories()
     end
 end
 
-local function storeConstraintDefaults()
+---@param override boolean?
+local function storeConstraintDefaults(override)
     local dataStatic = "data_static/ragdollposer/constraints/"
     local data = "ragdollposer/constraints/"
     local files = {
@@ -152,8 +153,7 @@ local function storeConstraintDefaults()
     for _, f in ipairs(files) do
         local path = dataStatic .. f
         local newPath = data .. f
-        if not file.Exists(newPath, "DATA") then
-            print("do write")
+        if not file.Exists(newPath, "DATA") or override then
             file.Write(newPath, file.Read(path, "GAME"))
         end
     end
@@ -163,6 +163,10 @@ function MGR:Initialize()
     initializeDirectories()
     storeConstraintDefaults()
 end
+
+concommand.Add("ragdollposer_refresh_constraint_defaults", function()
+    storeConstraintDefaults(true)
+end, nil, "Restore constraints shipped with Ragdoll Poser (prefixed with default_ik)")
 
 RagdollPoser.File = MGR
 

@@ -628,18 +628,28 @@ function ik:EvaluatePose(entity, context)
 	end
 
 	local parent = client:GetBoneParent(effector)
-	local selectedEffector = forceCurrentGoal == true
+	-- Check if one of our end effectors have been locked by another bone
+	-- if so (forceCurrentGoal is true), then evaluate the IKs for that
+	-- Otherwise, check if one of our selected bones is the end effector
+	-- if so, then evaluate IKs there as well
+	local selectedEffector = forceCurrentGoal
 		or (selectedBoneMatrices and selectedBoneMatrices[effector] ~= nil)
-	if not selectedEffector then
-		local currentEffectorLocal = effectorMatrix
-		if parent >= 0 then
-			local parentMatrix = transforms[parent + 1]
-			if isFiniteMatrix(parentMatrix) then
-				currentEffectorLocal = parentMatrix:GetInverse() * effectorMatrix
-			end
-		end
-		selectedEffector = matrixTransformChanged(currentEffectorLocal, self._effectorLocal)
-	end
+	-- 11/30/2026: Fixed jittering caused by the `matrixTransformedChanged` function.
+	-- The jittering most likely happened from float imprecision at large coordinates (big maps)
+	--
+	-- The point of the slop below was to only move the effector if it's selected,
+	-- and not to move it if say the pelvis was selected and moved.
+	-- Works in practice at
+	-- if not selectedEffector then
+	-- 	local currentEffectorLocal = effectorMatrix
+	-- 	if parent >= 0 then
+	-- 		local parentMatrix = transforms[parent + 1]
+	-- 		if isFiniteMatrix(parentMatrix) then
+	-- 			currentEffectorLocal = parentMatrix:GetInverse() * effectorMatrix
+	-- 		end
+	-- 	end
+	-- 	selectedEffector = matrixTransformChanged(currentEffectorLocal, self._effectorLocal)
+	-- end
 
 	local offset = self.State.offset or vector_origin
 	if not isFiniteVector(offset) or not isFiniteVector(self._goal) or not isFiniteAngle(self._effectorAngles) then

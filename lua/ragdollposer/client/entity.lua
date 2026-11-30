@@ -208,8 +208,22 @@ end
 
 -- We want these entities to move
 local noShadowList = {
-	ent_peplus = true
+	ent_peplus = true,
+	prop_effect = true,
 }
+
+-- Don't do the shadow check with these
+-- guys
+local shadowFilter = {
+	prop_ragdoll = true,
+	prop_physics = true
+}
+
+local function checkShadowDisabled(entity)
+	-- Entities without a shadow don't update immediately (prop_effect), so detect that and set our placement
+	return entity:IsEffectActive(EF_NOSHADOW) and not shadowFilter[entity:GetClass()] and
+		(not IsValid(entity:GetParent()) or noShadowList[entity:GetClass()])
+end
 
 ---@param self ClientEntity
 ---@param numbones integer
@@ -234,8 +248,7 @@ local function clientBoneManipulator(self, numbones, staticProp)
 		if shouldUpdate or (not static and not isMoving) then
 			entity:CopyBoneMatrix(b, m)
 			renderBounds[1], renderBounds[2] = entity:GetRenderBounds()
-			-- Entities without a shadow don't update immediately (prop_effect), so detect that and set our placement
-			if entity:IsEffectActive(EF_NOSHADOW) and (not IsValid(entity:GetParent()) or noShadowList[entity:GetClass()]) then
+			if checkShadowDisabled(entity) then
 				m:SetTranslation(entity:GetPos())
 				m:SetAngles(entity:GetAngles())
 			end

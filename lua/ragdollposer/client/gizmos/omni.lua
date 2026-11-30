@@ -154,8 +154,14 @@ function omni:Transform(directions, deltaProps, transform, accumulations, initia
 	local lastSnap = initials[1]
 	if not lastSnap then
 		lastSnap = 0
+		local initialTransform = Matrix()
+		initialTransform:Set(transform)
 		initials[1] = lastSnap
 		initials[2] = lastSnap
+		initials[3] = initialTransform
+		-- This needs to handle multiple bones, so we need to use the gizmo position as the
+		-- origin point for this
+		initials[4] = initialTransform:GetTranslation() - props.finalPos
 	end
 
 	if props.snap then
@@ -169,16 +175,28 @@ function omni:Transform(directions, deltaProps, transform, accumulations, initia
 
 	local trace = RagdollPoser.View:GetTrace()
 
+	local scale = transform:GetScale()
+	local movement = right * rightLength + up * upLength
+	movement:Rotate(scaleFreeTransform:GetInverse():GetAngles())
+	local moveDelta = movement / scale
 	if props.attach and trace.HitPos then
-		-- FIXME: After switching out of surface attach, bring the object back to the
-		-- initial plane
-		transform:SetTranslation(trace.HitPos)
+		if not initials[5] then
+			-- Store the transform at the point when we press our
+			-- attach to surface button
+			initials[5] = Matrix()
+			initials[5]:Set(transform)
+		end
+		transform:SetTranslation(trace.HitPos + initials[4])
+		-- Continue moving the transform behind the scene
+		-- so when we attach back, we return to this position
+		initials[5]:Translate(moveDelta)
 	else
-		local scale = transform:GetScale()
-		local movement = right * rightLength + up * upLength
-		movement:Rotate(scaleFreeTransform:GetInverse():GetAngles())
-
-		transform:Translate(movement / scale)
+		if props._attachBack then
+			-- Go back to the plane
+			transform:Set(initials[5])
+			initials[5] = nil
+		end
+		transform:Translate(moveDelta)
 	end
 	debugoverlay.Axis(transform:GetTranslation(), transform:GetAngles(), 1, 0.1, true)
 	debugoverlay.Line(transform:GetTranslation(), transform:GetTranslation() + delta * 10, 0.5)

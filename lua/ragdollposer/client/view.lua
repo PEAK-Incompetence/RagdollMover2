@@ -40,8 +40,18 @@ local traceConfig = {
 function MGR:GetTrace(filter)
 	local eyepos, eyevec = self:GetView()
 
+	-- FIXME: The table creation here is a little gross. Cache this in the selection module
+	filter = filter or { LocalPlayer() }
+	local selection = RagdollPoser.Selection:GetSelection()
+	for i = 2, #selection, 2 do
+		local client = selection[i]
+		---@cast client ClientEntity
+		table.insert(filter, RagdollPoser.Entity:GetEntityFromClient(client))
+		table.insert(filter, client)
+	end
+
 	traceConfig.start = eyepos
-	traceConfig.endPos = eyepos + eyevec * 16384
+	traceConfig.endpos = eyepos + eyevec * 16384
 	traceConfig.filter = filter
 	util.TraceLine(traceConfig)
 

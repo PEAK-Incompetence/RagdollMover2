@@ -72,6 +72,9 @@ local MGR = {
 		skeleton = false,
 		precision = false,
 		surface = false,
+		---When this gets set, then the omni gizmo that polls for this will attach bones back to its initial plane
+		---@type boolean
+		_attachBack = false,
 	},
 
 	---@type table<ClientEntity, integer[]>
@@ -862,6 +865,7 @@ local function doTransform()
 		MGR:SetMoving(false)
 		MGR:SetMovingUI(false)
 	end
+	MGR._gizmoProps._attachBack = false
 end
 
 -- HACK: using 2 hooks to get mouse input from locked and unlocked cursor states
@@ -1139,6 +1143,7 @@ function MGR:PostTransform()
 		end
 		sendSubPose(complete)
 	end
+	MGR._gizmoProps._attachBack = false
 end
 
 local function onLeftClickDown(x, y, tr)
@@ -1639,6 +1644,7 @@ local function onKeyRelease(actions)
 	end
 	if actions[RagdollPoser.Actions.AttachSurface] then
 		MGR._gizmoProps.attach = false
+		MGR._gizmoProps._attachBack = true
 	end
 end
 hook.Add("RagdollPoser_Input_KeyRelease", "Gizmo", onKeyRelease)

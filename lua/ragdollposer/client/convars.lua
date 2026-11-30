@@ -45,7 +45,7 @@ registerInputConVar(
 registerInputConVar(
 	"ragdollposer_surface_key",
 	"Input for attaching an object to the nearest surface with the omnipos gizmo",
-	KEY_NONE,
+	KEY_LSHIFT,
 	RagdollPoser.Actions.AttachSurface
 )
 registerInputConVar(

@@ -133,12 +133,21 @@ local function scaleAlongAxis(scale, axis)
 	return (scale * axis):Length()
 end
 
+local forward, left, up = Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)
+
 local function setRigidMatrix(output, source)
 	rigidForward:Set(source:GetForward())
 	rigidRight:Set(source:GetRight())
 	rigidUp:Set(source:GetUp())
 	if rigidForward:LengthSqr() < 1e-12 or rigidRight:LengthSqr() < 1e-12 or rigidUp:LengthSqr() < 1e-12 then
-		return false
+		-- Originally returned false if our matrix had zero scale.
+		-- Nonetheless we can just use zero'd out angles here
+		-- TODO: How bad would this be for animation? Would there be more work involved
+		-- fixing an entity if we scaled this back to normal size?
+		rigidForward:Set(forward)
+		rigidRight:Set(left)
+		rigidUp:Set(up)
+		-- return false
 	end
 
 	rigidForward:Normalize()

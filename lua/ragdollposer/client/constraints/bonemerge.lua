@@ -215,7 +215,14 @@ function lock:PreEvaluate(entity)
 		if matrix then
 			transformedBones[#transformedBones + 1] = bone
 			if parentBoneMatrix then
-				self.transformedBonesLocal[bone] = parentBoneMatrix:GetInverse() * matrix
+				-- This just stores local deltas.
+				-- TODO: Does this break scale?
+				local mat = Matrix()
+				local pos, ang = WorldToLocal(matrix:GetTranslation(), matrix:GetAngles(),
+					parentBoneMatrix:GetTranslation(), parentBoneMatrix:GetAngles())
+				mat:Translate(pos)
+				mat:Rotate(ang)
+				self.transformedBonesLocal[bone] = mat:GetInverse() * matrix
 			end
 		end
 

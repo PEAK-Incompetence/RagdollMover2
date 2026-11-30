@@ -370,7 +370,9 @@ local function makeConstraintEntry(parent, entity, constraint)
 			table.insert(parent.Items, myNewIndex, self)
 
 			for i, item in ipairs(parent.Items) do
-				item:ValidateArrows(i, #stack)
+				if item.ValidateArrows then
+					item:ValidateArrows(i, #stack)
+				end
 			end
 		end
 

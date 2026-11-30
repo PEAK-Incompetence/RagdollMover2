@@ -216,7 +216,8 @@ local noShadowList = {
 -- guys
 local shadowFilter = {
 	prop_ragdoll = true,
-	prop_physics = true
+	prop_physics = true,
+	prop_dynamic = true
 }
 
 local function checkShadowDisabled(entity)

@@ -56,7 +56,9 @@ function omni:Draw(props, selected)
 	local scale = props.scale
 	render.SetColorMaterialIgnoreZ()
 	-- literally a square breh
+	cam.IgnoreZ(true)
 	render.DrawSprite(props.finalPos, scale * scaleMultiplier, scale * scaleMultiplier, color)
+	cam.IgnoreZ(false)
 	if RagdollPoser.Gizmo:IsMoving() and props.snap and self.eyeVec then
 		self:DrawGrid(props.finalPos, self.eyeVec, scale, props.width, props.snapValue)
 	end

@@ -1299,9 +1299,12 @@ function MGR:Draw()
 			direction:Draw(props, true)
 		else
 			local selected = self:TestIntersect()
+			-- Make arrows draw over each other if they are closer to the player.
+			render.OverrideDepthEnable(true, self._mode ~= self.Mode.Rotation)
 			for i, direction in ipairs(self._directions) do
 				direction:Draw(props, selected and i == self._gizmoIndex)
 			end
+			render.OverrideDepthEnable(false, false)
 		end
 	end
 end

@@ -1377,6 +1377,46 @@ function MGR:BuildCPanel(cpanel)
 
 	preciseBoneManip:SetExpanded(false)
 
+	local children = boneManip:CheckBox("#tool.ragdollposer.children", "")
+	local moveChildren = boneManip:CheckBox("#tool.ragdollposer.children.move", "ragdollposer_children_move")
+	local rotateChildren = boneManip:CheckBox("#tool.ragdollposer.children.rotate", "ragdollposer_children_rotate")
+	local scaleChildren = boneManip:CheckBox("#tool.ragdollposer.children.scale", "ragdollposer_children_scale")
+	children:SetTooltip("#tool.ragdollposer.children.tooltip")
+	moveChildren:SetTooltip("#tool.ragdollposer.children.move.tooltip")
+	rotateChildren:SetTooltip("#tool.ragdollposer.children.rotate.tooltip")
+	scaleChildren:SetTooltip("#tool.ragdollposer.children.scale.tooltip")
+
+	local block = false
+	function children:OnChange(newCheck)
+		if block then return end
+		block = true
+		moveChildren:SetValue(newCheck)
+		rotateChildren:SetValue(newCheck)
+		scaleChildren:SetValue(newCheck)
+		block = false
+	end
+
+	function moveChildren:OnChange(newCheck)
+		if block then return end
+		block = true
+		children:SetValue(newCheck or rotateChildren:GetChecked() or scaleChildren:GetChecked())
+		block = false
+	end
+
+	function rotateChildren:OnChange(newCheck)
+		if block then return end
+		block = true
+		children:SetValue(newCheck or moveChildren:GetChecked() or scaleChildren:GetChecked())
+		block = false
+	end
+
+	function scaleChildren:OnChange(newCheck)
+		if block then return end
+		block = true
+		children:SetValue(newCheck or rotateChildren:GetChecked() or moveChildren:GetChecked())
+		block = false
+	end
+
 	boneManip:CheckBox("#tool.ragdollposer.mirror", "ragdollposer_mirror")
 	local mirrorCombo = boneManip:ComboBox("#tool.ragdollposer.mirror.axis", "ragdollposer_mirror_axis")
 	mirrorCombo:AddChoice("x", 0)

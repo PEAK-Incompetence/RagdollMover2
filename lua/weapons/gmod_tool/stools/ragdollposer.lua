@@ -21,6 +21,9 @@ TOOL.ClientConVar["snap"] = 0
 TOOL.ClientConVar["snap_value"] = 45
 TOOL.ClientConVar["skeleton"] = 0
 TOOL.ClientConVar["drawselected"] = 0
+TOOL.ClientConVar["children_scale"] = 1
+TOOL.ClientConVar["children_move"] = 1
+TOOL.ClientConVar["children_rotate"] = 1
 
 ---@param tr TraceResult
 function TOOL:LeftClick(tr)
@@ -156,3 +159,9 @@ TOOL.Information = {
 	{ name = "info_advselect" },
 	{ name = "info_c" },
 }
+
+RagdollPoser.Tool = {
+	ConVars = TOOL.ClientConVar
+}
+
+hook.Run("RagdollPoser_Tool_Refresh")

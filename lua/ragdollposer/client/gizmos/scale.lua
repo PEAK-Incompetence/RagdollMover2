@@ -270,7 +270,9 @@ function scale:Transform(directions, deltaProps, transform, accumulations, initi
 end
 
 ---Move children by default. Otherwise, we do scaling just like the inflator
-function scale:PostTransform(transform, locals, parents, output)
+function scale:PostTransform(transform, locals, parents, props, output)
+	if not props.childrenScale then return end
+
 	local worldMatrix = {}
 	local worldMatrixCount = 0
 	for i, localMatrixInfo in ipairs(locals) do

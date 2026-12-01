@@ -185,7 +185,8 @@ function Base:Transform(directions, deltaProps, transform, accumulations, initia
 ---@param transform VMatrix
 ---@param locals LocalMatrixInfo[] Matrices where [1] is the child bone and [2] is the child bone matrix relative to its parent
 ---@param parents integer[] Dictionary where a child bones are keys and their parent bone is the value
+---@param props GizmoProps
 ---@param output VMatrix[]
-function Base:PostTransform(transform, locals, parents, output) end
+function Base:PostTransform(transform, locals, parents, props, output) end
 
 return Base

@@ -177,7 +177,9 @@ function ball:Transform(directions, deltaProps, transform, accumulations, initia
 	return transform
 end
 
-function ball:PostTransform(transform, locals, parents, output)
+function ball:PostTransform(transform, locals, parents, props, output)
+	if not props.childrenRotate then return end
+
 	local worldMatrix = {}
 	local worldMatrixCount = 0
 	for i, localMatrixInfo in ipairs(locals) do

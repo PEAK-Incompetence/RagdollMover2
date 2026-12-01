@@ -204,7 +204,9 @@ function omni:Transform(directions, deltaProps, transform, accumulations, initia
 	return transform
 end
 
-function omni:PostTransform(transform, locals, parents, output)
+function omni:PostTransform(transform, locals, parents, props, output)
+	if not props.childrenMove then return end
+
 	local worldMatrix = {}
 	local worldMatrixCount = 0
 	for i, localMatrixInfo in ipairs(locals) do

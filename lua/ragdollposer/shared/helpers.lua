@@ -126,6 +126,8 @@ local boneToPhysMap = {}
 ---@param bone integer Bone
 ---@param outputMatrix VMatrix Matrix to write values to
 function MGR.GetNonPhysicalBonePose(entity, bone, outputMatrix)
+	-- Prevent drift
+	outputMatrix:Identity()
 	local defaultBonePose = MGR.GetDefaultPoseTreeFor(entity)
 
 	if entity:GetBoneParent(bone) > -1 then

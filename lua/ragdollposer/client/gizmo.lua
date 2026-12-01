@@ -785,6 +785,7 @@ function MGR:Transform()
 					self._transformed[client][bone],
 					self._localMatrices[client][bone],
 					self._parents[client],
+					self._gizmoProps,
 					self._transformed[client]
 				)
 
@@ -1690,19 +1691,24 @@ local function initializeGizmo(gizmo)
 
 	-- Tool might not initialize the client convars atp so guard against this error
 	if GetConVar("ragdollposer_scale") then
-		MGR._gizmoProps.scale = GetConVar("ragdollposer_scale"):GetFloat()
-		MGR._gizmoProps.width = GetConVar("ragdollposer_width"):GetFloat()
-		MGR._gizmoProps.partial = GetConVar("ragdollposer_partial"):GetBool()
+		local gizmoProps = MGR._gizmoProps
+
+		gizmoProps.scale = GetConVar("ragdollposer_scale"):GetFloat()
+		gizmoProps.width = GetConVar("ragdollposer_width"):GetFloat()
+		gizmoProps.partial = GetConVar("ragdollposer_partial"):GetBool()
 		MGR._mirror = GetConVar("ragdollposer_mirror"):GetBool()
-		MGR._gizmoProps.orientation = GetConVar("ragdollposer_local"):GetBool() and MGR.Orientation.Local
+		gizmoProps.orientation = GetConVar("ragdollposer_local"):GetBool() and MGR.Orientation.Local
 			or MGR.Orientation.World
-		MGR._gizmoProps.localoffset = GetConVar("ragdollposer_localoffset"):GetBool()
-		MGR._gizmoProps.relativerotate = GetConVar("ragdollposer_relativerotate"):GetBool()
-		MGR._gizmoProps.drawsphere = GetConVar("ragdollposer_drawsphere"):GetBool()
-		MGR._gizmoProps.snap = GetConVar("ragdollposer_snap"):GetBool()
-		MGR._gizmoProps.snapValue = GetConVar("ragdollposer_snap_value"):GetFloat()
-		MGR._gizmoProps.skeleton = GetConVar("ragdollposer_skeleton"):GetBool()
-		MGR._gizmoProps.drawselected = GetConVar("ragdollposer_drawselected"):GetBool()
+		gizmoProps.localoffset = GetConVar("ragdollposer_localoffset"):GetBool()
+		gizmoProps.relativerotate = GetConVar("ragdollposer_relativerotate"):GetBool()
+		gizmoProps.drawsphere = GetConVar("ragdollposer_drawsphere"):GetBool()
+		gizmoProps.snap = GetConVar("ragdollposer_snap"):GetBool()
+		gizmoProps.snapValue = GetConVar("ragdollposer_snap_value"):GetFloat()
+		gizmoProps.skeleton = GetConVar("ragdollposer_skeleton"):GetBool()
+		gizmoProps.drawselected = GetConVar("ragdollposer_drawselected"):GetBool()
+		gizmoProps.childrenMove = GetConVar("ragdollposer_children_move"):GetBool()
+		gizmoProps.childrenRotate = GetConVar("ragdollposer_children_rotate"):GetBool()
+		gizmoProps.childrenScale = GetConVar("ragdollposer_children_scale"):GetBool()
 	end
 	MGR:UpdateOffset()
 	MGR:OnModeChanged(MGR._mode)
@@ -1779,6 +1785,18 @@ end)
 
 convarUpdater("ragdollposer_drawselected", function(_, old, new)
 	MGR._gizmoProps.drawselected = tobool(tonumber(new))
+end)
+
+convarUpdater("ragdollposer_children_scale", function(_, old, new)
+	MGR._gizmoProps.childrenScale = tobool(tonumber(new))
+end)
+
+convarUpdater("ragdollposer_children_move", function(_, old, new)
+	MGR._gizmoProps.childrenMove = tobool(tonumber(new))
+end)
+
+convarUpdater("ragdollposer_children_rotate", function(_, old, new)
+	MGR._gizmoProps.childrenRotate = tobool(tonumber(new))
 end)
 
 concommand.Add("ragdollposer_resetgizmo", function()

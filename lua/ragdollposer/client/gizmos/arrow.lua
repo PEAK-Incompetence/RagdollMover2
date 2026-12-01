@@ -225,7 +225,9 @@ function arrow:Transform(directions, deltaProps, transform, accumulations, initi
 	return transform
 end
 
-function arrow:PostTransform(transform, locals, parents, output)
+function arrow:PostTransform(transform, locals, parents, props, output)
+	if not props.childrenMove then return end
+
 	local worldMatrix = {}
 	local worldMatrixCount = 0
 	for i, localMatrixInfo in ipairs(locals) do

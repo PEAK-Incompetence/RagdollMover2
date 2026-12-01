@@ -267,7 +267,6 @@ function disc:Transform(directions, deltaProps, transform, accumulations, initia
 	)
 	debugoverlay.Axis(transform:GetTranslation(), rotationQuaternion:Angle(), 10, 0.2, true)
 
-	-- FIXME: Scaling a bone causes drift
 	scaleFreeTransform:Set(transform)
 	scaleFreeTransform:SetScale(VECTOR_ONE)
 
@@ -292,7 +291,9 @@ function disc:Transform(directions, deltaProps, transform, accumulations, initia
 end
 
 ---Do all the child bones offset
-function disc:PostTransform(transform, locals, parents, output)
+function disc:PostTransform(transform, locals, parents, props, output)
+	if not props.childrenRotate then return end
+
 	local worldMatrix = {}
 	local worldMatrixCount = 0
 	for i, localMatrixInfo in ipairs(locals) do

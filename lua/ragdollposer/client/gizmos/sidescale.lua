@@ -250,7 +250,9 @@ function sidescale:Transform(directions, deltaProps, transform, accumulations, i
 	return transform
 end
 
-function sidescale:PostTransform(transform, locals, parents, output)
+function sidescale:PostTransform(transform, locals, parents, props, output)
+	if not props.childrenScale then return end
+
 	local worldMatrix = {}
 	local worldMatrixCount = 0
 	for i, localMatrixInfo in ipairs(locals) do

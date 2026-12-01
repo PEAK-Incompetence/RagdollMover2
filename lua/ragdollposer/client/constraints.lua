@@ -506,7 +506,6 @@ function MGR:AddEntityRelation(entityA, entityB)
 	end
 end
 
--- TODO: Add an incremental version so we don't have to traverse this on every Push
 function MGR:UpdateGraph()
 	self.EntityGraph = {}
 	for entity, stack in pairs(EntityConstraintStacks) do

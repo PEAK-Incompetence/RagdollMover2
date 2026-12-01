@@ -98,6 +98,7 @@ local function sendSubPose(len, ply)
 		end
 
 		if IsValid(entity) then
+			entity:SetNWBool("rgp_firstSpawned", false)
 			local class = entity:GetClass()
 			RagdollPoser.ServerTransformer:DoTransform(class, entity, bones, boneSet, matrices)
 		end

@@ -1517,7 +1517,8 @@ end
 function MGR:DrawTraced()
 	local eyeTrace = LocalPlayer():GetEyeTrace()
 	local entity = eyeTrace.Entity
-	if IsValid(entity) and not IsValid(RagdollPoser.Entity:GetClientFromEntity(entity)) then
+	-- Only show entities that aren't selected
+	if IsValid(entity) and RagdollPoser.Filter:Check(entity) and not IsValid(RagdollPoser.Entity:GetClientFromEntity(entity)) then
 		local physBone = eyeTrace.PhysicsBone
 		local bone = entity:TranslatePhysBoneToBone(physBone)
 		bone = bone and bone >= 0 and bone or 0

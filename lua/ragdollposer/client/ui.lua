@@ -596,7 +596,6 @@ local function addBoneNode(parentNode, entity, bone, boneName, boneType)
 
 			RagdollPoser.Selection:SelectGroup(selection, input.IsControlDown())
 		else
-			print(input.IsControlDown())
 			RagdollPoser.Selection:SelectOne(bone, entity, input.IsControlDown())
 		end
 	end

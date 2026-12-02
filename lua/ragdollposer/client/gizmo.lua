@@ -715,6 +715,7 @@ function MGR:Transform()
 	local x, y = input.GetCursorPos()
 	local newPos = RagdollPoser.View:GetView()
 	local newPoint = gui.ScreenToVector(x, y)
+	-- TODO: Don't make view switching add to the eye delta
 	local eyeDelta = newPos - self.startPos
 	self.delta = newPoint - self.start
 

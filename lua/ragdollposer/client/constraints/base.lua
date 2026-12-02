@@ -237,7 +237,6 @@ end
 function Base:Serialize(preserveBoneName)
 	local state = table.Copy(self.State)
 	if preserveBoneName and IsValid(self.State.target) then
-		print("how do this", self.State.target:GetBoneName(state.bone))
 		state.boneName = self.State.target:GetBoneName(state.bone)
 	end
 

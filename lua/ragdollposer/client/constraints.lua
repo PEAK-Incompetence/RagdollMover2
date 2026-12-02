@@ -358,6 +358,16 @@ function MGR:Draw()
 	end
 end
 
+---@param theme Theme
+local function updateTheme(theme)
+	for _, stack in pairs(EntityConstraintStacks) do
+		for _, constraint in ipairs(stack.array) do
+			constraint:UpdateTheme(theme)
+		end
+	end
+end
+hook.Add("RagdollPoser_Themes_Update", "Constraints", updateTheme)
+
 ---@param entity Entity
 ---@param controlledBone integer
 ---@param locals LocalMatrixInfo[]

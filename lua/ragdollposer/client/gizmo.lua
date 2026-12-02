@@ -36,16 +36,20 @@ local gizmos = {
 	omni = include("ragdollposer/client/gizmos/omni.lua"),
 }
 
-local MAX_BONE_SIZE = RagdollPoser.Constants.MAX_BONE_SIZE
-local OUTLINE_WIDTH = 1
-local BLACK = Color(0, 0, 0, 255)
-local FLOAT_1DIVIDE540 = 0.00185185185
-
 local isStaticProp = RagdollPoser.Helpers.IsStaticProp
 
 ---@class LocalMatrixInfo
 ---@field [1] integer
 ---@field [2] VMatrix
+
+local MAX_BONE_SIZE = RagdollPoser.Constants.MAX_BONE_SIZE
+local OUTLINE_WIDTH = 1
+local BLACK = Color(0, 0, 0, 255)
+local FLOAT_1DIVIDE540 = 0.00185185185
+local GREEN = Color(0, 255, 0, 255)
+local CYAN = Color(0, 128, 255, 255)
+local RED = Color(255, 0, 0, 255)
+local YELLOW = Color(255, 255, 0, 255)
 
 ---[CLIENT]
 ---
@@ -75,6 +79,19 @@ local MGR = {
 		---When this gets set, then the omni gizmo that polls for this will attach bones back to its initial plane
 		---@type boolean
 		_attachBack = false,
+	},
+
+	---Default colors in case our theme fails to load
+	_themeProps = {
+		selected = YELLOW,
+		outlineColor = BLACK,
+		outlineWidth = OUTLINE_WIDTH,
+		boneTypeToColor = {
+			[RagdollPoser.Bones.BoneType.Invalid] = color_white,
+			[RagdollPoser.Bones.BoneType.Physics] = GREEN,
+			[RagdollPoser.Bones.BoneType.Manipulate] = CYAN,
+			[RagdollPoser.Bones.BoneType.Procedural] = RED,
+		}
 	},
 
 	---@type table<ClientEntity, integer[]>
@@ -1175,25 +1192,21 @@ hook.Add("RagdollPoser_Input_LeftClickUp", "Gizmo", onLeftClickUp)
 -- to this one, to reduce garbace collection cycles
 local mat = Matrix()
 
--- TODO: Use new theme module for providing colors
-local GREEN = Color(0, 255, 0, 255)
-local CYAN = Color(0, 128, 255, 255)
-local RED = Color(255, 0, 0, 255)
-local YELLOW = Color(255, 255, 0, 255)
-
--- TODO: Use themings
-local boneTypeToColor = {
-	[RagdollPoser.Bones.BoneType.Invalid] = color_white,
-	[RagdollPoser.Bones.BoneType.Physics] = GREEN,
-	[RagdollPoser.Bones.BoneType.Manipulate] = CYAN,
-	[RagdollPoser.Bones.BoneType.Procedural] = RED,
-}
-
 ---@param theme Theme
 local function updateTheme(theme)
-	boneTypeToColor[RagdollPoser.Bones.BoneType.Physics] = theme.gizmoColors.physics
-	boneTypeToColor[RagdollPoser.Bones.BoneType.Manipulate] = theme.gizmoColors.manipulate
-	boneTypeToColor[RagdollPoser.Bones.BoneType.Procedural] = theme.gizmoColors.procedural
+	local gizmoTheme = MGR._themeProps
+
+	gizmoTheme.boneTypeToColor[RagdollPoser.Bones.BoneType.Invalid] = theme.gizmo.invalid
+	gizmoTheme.boneTypeToColor[RagdollPoser.Bones.BoneType.Physics] = theme.gizmo.physics
+	gizmoTheme.boneTypeToColor[RagdollPoser.Bones.BoneType.Manipulate] = theme.gizmo.manipulate
+	gizmoTheme.boneTypeToColor[RagdollPoser.Bones.BoneType.Procedural] = theme.gizmo.procedural
+	gizmoTheme.selected = theme.gizmo.selected
+	gizmoTheme.outlineColor = theme.gizmo.outlineColor
+	gizmoTheme.outlineWidth = theme.gizmo.outlineWidth
+
+	for _, direction in ipairs(MGR._directions) do
+		direction:UpdateTheme(theme)
+	end
 end
 hook.Add("RagdollPoser_Themes_Update", "Gizmo", updateTheme)
 
@@ -1204,6 +1217,8 @@ end
 -- Make sure you are in the 2D rendering context
 function MGR:DrawBones()
 	local mouseHovered = {}
+	local boneTypeToColor = self._themeProps.boneTypeToColor
+	local selectedColor = self._themeProps.selected
 	local bones = RagdollPoser.Bones
 	local boneTypes = bones.BoneType
 	local selection = RagdollPoser.Selection
@@ -1251,7 +1266,7 @@ function MGR:DrawBones()
 				if inSelectMode and RagdollPoser.UI:IsHoveringWorld() then
 					local pointSelected = selection:RaycastBone(x, y, tx, ty)
 					if pointSelected then
-						color = YELLOW
+						color = selectedColor
 						table.insert(mouseHovered, b)
 					end
 				end
@@ -1276,7 +1291,7 @@ function MGR:DrawBones()
 						and not childSelected
 						and selection:RaycastBoneLine(x, y, tx, ty, cx, cy)
 					then
-						color = YELLOW
+						color = selectedColor
 						table.insert(mouseHovered, b)
 						childSelected = true
 					end
@@ -1329,6 +1344,9 @@ local BLUE = Color(0, 0, 255, 255)
 local hoverMat = Matrix()
 function MGR:DrawHovered()
 	local bones = RagdollPoser.Bones
+	local boneTypeToColor = self._themeProps.boneTypeToColor
+	local outlineColor = self._themeProps.outlineColor
+	local outlineWidth = self._themeProps.outlineWidth
 	for entity, bone in pairs(hovered) do
 		entity:CopyBoneMatrix(bone, hoverMat)
 		local p = hoverMat:GetTranslation()
@@ -1363,8 +1381,8 @@ function MGR:DrawHovered()
 			color,
 			TEXT_ALIGN_LEFT,
 			TEXT_ALIGN_BOTTOM,
-			OUTLINE_WIDTH,
-			BLACK
+			outlineWidth,
+			outlineColor
 		)
 	end
 	hovered = {}
@@ -1373,6 +1391,7 @@ end
 -- TODO: Move drawing functions into another file? render.lua
 function MGR:DrawSelected()
 	local selection = RagdollPoser.Selection:GetSelection()
+	local selectedColor = self._themeProps.selected
 	for i = 1, #selection - 1, 2 do
 		local bone, entity = selection[i], selection[i + 1]
 		---@cast bone integer
@@ -1391,12 +1410,15 @@ function MGR:DrawSelected()
 		if not data.visible then
 			continue
 		end
-		surface.DrawCircle(data.x, data.y, MAX_BONE_SIZE, YELLOW)
+		surface.DrawCircle(data.x, data.y, MAX_BONE_SIZE, selectedColor)
 	end
 end
 
 ---@param mouseHovered Entity[]|integer[]
 function MGR:DrawBoneNames(mouseHovered)
+	local boneTypeToColor = self._themeProps.boneTypeToColor
+	local outlineColor = self._themeProps.outlineColor
+	local outlineWidth = self._themeProps.outlineWidth
 	local targetEntity = NULL
 	local mx, my = input.GetCursorPos()
 
@@ -1455,8 +1477,8 @@ function MGR:DrawBoneNames(mouseHovered)
 					color_white,
 					TEXT_ALIGN_LEFT,
 					TEXT_ALIGN_BOTTOM,
-					OUTLINE_WIDTH,
-					BLACK
+					outlineWidth,
+					outlineColor
 				)
 			end
 		elseif IsValid(targetEntity) then
@@ -1474,8 +1496,8 @@ function MGR:DrawBoneNames(mouseHovered)
 				color,
 				TEXT_ALIGN_LEFT,
 				TEXT_ALIGN_BOTTOM,
-				OUTLINE_WIDTH,
-				BLACK
+				outlineWidth,
+				outlineColor
 			)
 		end
 	end
@@ -1519,6 +1541,9 @@ end
 function MGR:DrawTraced()
 	local eyeTrace = LocalPlayer():GetEyeTrace()
 	local entity = eyeTrace.Entity
+	local physColor = self._themeProps.boneTypeToColor[0]
+	local outlineColor = self._themeProps.outlineColor
+	local outlineWidth = self._themeProps.outlineWidth
 	-- Only show entities that aren't selected
 	if IsValid(entity) and RagdollPoser.Filter:Check(entity) and not IsValid(RagdollPoser.Entity:GetClientFromEntity(entity)) then
 		local physBone = eyeTrace.PhysicsBone
@@ -1531,17 +1556,17 @@ function MGR:DrawTraced()
 		RagdollPoser.Entity:ExposeBones(entity)
 		local boneName = entity:GetBoneName(bone)
 		if boneName and screen then
-			surface.DrawCircle(screen.x, screen.y, MAX_BONE_SIZE, GREEN)
+			surface.DrawCircle(screen.x, screen.y, MAX_BONE_SIZE, physColor)
 			draw.SimpleTextOutlined(
 				boneName,
 				"RagdollPoserFont",
 				screen.x,
 				screen.y,
-				GREEN,
+				physColor,
 				TEXT_ALIGN_LEFT,
 				TEXT_ALIGN_TOP,
-				OUTLINE_WIDTH,
-				BLACK
+				outlineWidth,
+				outlineColor
 			)
 		end
 	end

@@ -32,6 +32,16 @@ MGR.ClientBoneCallbacks = MGR.ClientBoneCallbacks or {}
 ---@type {[Entity]: integer}
 MGR.EntityPhysBoneCount = MGR.EntityPhysBoneCount or {}
 
+MGR._themeProps = MGR._themeProps or {
+	ghost = Color(217, 217, 217):ToVector()
+}
+---@param theme Theme
+local function updateTheme(theme)
+	local gizmoTheme = MGR._themeProps
+	gizmoTheme.ghost = theme.entity.ghost:ToVector()
+end
+hook.Add("RagdollPoser_Themes_Update", "Entity", updateTheme)
+
 local function refreshClientData()
 	MGR.ClientEntities = {}
 	MGR.ClientToEntity = {}
@@ -195,7 +205,7 @@ local function renderOverride(self, flags)
 			render.SetStencilCompareFunction(STENCIL_EQUAL)
 			render.SetStencilPassOperation(STENCIL_KEEP)
 
-			render.SetColorModulation(0.85, 0.85, 0.85)
+			render.SetColorModulation(MGR._themeProps.ghost:Unpack())
 			cam.IgnoreZ(xray:GetBool())
 			self:DrawModel(transparentFlags)
 			cam.IgnoreZ(false)

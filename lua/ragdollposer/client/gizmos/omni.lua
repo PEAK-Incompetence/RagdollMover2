@@ -229,6 +229,11 @@ function omni:PostTransform(transform, locals, parents, props, output)
 	end
 end
 
+---@param theme Theme
+function omni:UpdateTheme(theme)
+	self._color = theme.gizmo.omni
+end
+
 ---@return GizmoOmni arrow
 local function initialize()
 	local base = omni:Init()
@@ -236,6 +241,9 @@ local function initialize()
 
 	-- TODO: Make the omni gizmo customizable by the player
 	base._color = Color(255, 165, 0, 255)
+	if RagdollPoser.Themes then
+		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+	end
 
 	return base
 end

@@ -69,9 +69,9 @@ local function drawQuad(mat, color, pos, normal, scale, width)
 
 	sendVertexMetadata(minDist, maxDist, 0)
 	mat:SetFloat("$c0_x", width)
-	mat:SetFloat("$c0_y", color.r / 255)
-	mat:SetFloat("$c0_z", color.g / 255)
-	mat:SetFloat("$c0_w", color.b / 255)
+	mat:SetFloat("$c0_y", color.r)
+	mat:SetFloat("$c0_z", color.g)
+	mat:SetFloat("$c0_w", color.b)
 	render.SetMaterial(mat)
 	render.DrawQuad(verts[1], verts[2], verts[3], verts[4], color)
 end
@@ -284,6 +284,8 @@ function disc:Transform(directions, deltaProps, transform, accumulations, initia
 		scaleFreeTransform:SetAngles(rotationQuaternion:Angle())
 	end
 
+	-- FIXME: This causes the scale to not be preserved for bonemerged props. not sure why this happens
+	-- unrelated to the drifting from before
 	transform:Set(scaleFreeTransform)
 	transform:SetScale(initialScale)
 
@@ -324,6 +326,21 @@ function disc:GetDirection()
 	return self._axis
 end
 
+---@param theme Theme
+function disc:UpdateTheme(theme)
+	if self._facesUs then
+		self._color = theme.gizmo.w / 255
+		return
+	end
+	local xyz = { 'x', 'y', 'z' }
+	for _, comp in ipairs(xyz) do
+		if self._direction[comp] > 0 then
+			self._color = theme.gizmo[comp] / 255
+			break
+		end
+	end
+end
+
 ---@param v Vector? axis of rotation
 ---@return GizmoDisc disc
 local function initialize(v)
@@ -343,6 +360,10 @@ local function initialize(v)
 		base._axis = -eyeAng:Forward()
 		base._color = Color(192, 192, 192, 255)
 	end
+	if RagdollPoser.Themes then
+		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+	end
+
 
 	return base
 end

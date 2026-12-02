@@ -3,6 +3,7 @@ screenspace_general
     $vertexshader "rgp_vs64"
 	$pixshader "rgp_disc_ps64"
 
+	$linearwrite	1
 	$depthtest	1
 	$vertexalpha  	1
 	$vertexcolor  	1

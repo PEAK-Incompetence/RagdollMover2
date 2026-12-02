@@ -379,10 +379,19 @@ function lock:GetOutputRoot()
 	end
 end
 
+function lock:UpdateTheme(theme)
+	self._enabledColor = ColorAlpha(theme.constraints.enabled, 128)
+	self._disabledColor = ColorAlpha(theme.constraints.disabled, 32)
+end
+
 local function createConstraint(entity, state, name)
 	local base = lock:Init(entity, state, name)
 	---@cast base BonemergeConstraint
 	base.State.target = base.Owner
+	if RagdollPoser.Themes then
+		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+	end
+
 	return base
 end
 

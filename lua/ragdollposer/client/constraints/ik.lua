@@ -12,7 +12,6 @@ local POSITION_EPSILON = 0.001
 local DAMPING = 0.15
 local MAX_STEP = math.rad(8)
 local MAX_REACH_FRACTION = 0.9975
-local LINE_COLOR = Color(0, 220, 255, 255)
 local IDENTITY_MATRIX = Matrix()
 IDENTITY_MATRIX:Identity()
 
@@ -725,6 +724,7 @@ function ik:EvaluatePose(entity, context)
 		transforms[effector + 1] = restored
 	end
 
+	-- Preserve local bone rotations when we move the end effector
 	local function propagate(bone)
 		local parentMatrix = transforms[bone + 1]
 		if not parentMatrix then
@@ -735,6 +735,10 @@ function ik:EvaluatePose(entity, context)
 		end
 		---@cast parentMatrix VMatrix
 		for _, child in ipairs(client:GetChildBones(bone)) do
+			-- TODO: Check if the child bone we selected is what we want to move, so that we can move it however we want
+			-- without it being locked to its local pose
+			-- Also need to check IK chains as a child to an IK chain, but not a part of it
+
 			local localMatrix = self._poseLocals[child]
 			local childIndex = child + 1
 			if localMatrix and transforms[childIndex] then
@@ -874,11 +878,16 @@ function ik:Draw()
 		local child = matrices[chain[index] + 1]
 		local parent = matrices[chain[index + 1] + 1]
 		if child and parent then
-			render.DrawLine(child:GetTranslation(), parent:GetTranslation(), LINE_COLOR, false)
+			render.DrawLine(child:GetTranslation(), parent:GetTranslation(), self._lineColor, false)
 		end
 	end
 end
 
+function ik:UpdateTheme(theme)
+	self._lineColor = theme.constraints.ikLine
+end
+
+local LINE_COLOR = Color(0, 220, 255, 255)
 local function createConstraint(entity, state, name)
 	local base = ik:Init(entity, state, name)
 	---@cast base IKConstraint
@@ -887,7 +896,11 @@ local function createConstraint(entity, state, name)
 		base.State.weightRotation = true
 		base.State.weightRotationConfigured = true
 	end
+	base._lineColor = LINE_COLOR
 	base:ValidateBoneName()
+	if RagdollPoser.Themes then
+		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+	end
 
 	return base
 end

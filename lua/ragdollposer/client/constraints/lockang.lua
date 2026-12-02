@@ -40,10 +40,18 @@ function lock:PostEvaluate(entity, controlledBone, locals, parents, output)
 	self._postEvaluateBone = nil
 end
 
+function lock:UpdateTheme(theme)
+	self._enabledColor = ColorAlpha(theme.constraints.enabled, 128)
+	self._disabledColor = ColorAlpha(theme.constraints.disabled, 32)
+end
+
 local function createConstraint(entity, state, name)
 	local base = lock:Init(entity, state, name)
 	---@cast base RotationLockConstraint
 	base:ValidateBoneName()
+	if RagdollPoser.Themes then
+		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+	end
 
 	return base
 end

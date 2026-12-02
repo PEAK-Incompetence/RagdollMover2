@@ -299,6 +299,17 @@ end
 
 function scale:FinishTransform() end
 
+---@param theme Theme
+function scale:UpdateTheme(theme)
+	local xyz = { 'x', 'y', 'z' }
+	for _, comp in ipairs(xyz) do
+		if self._direction[comp] > 0 then
+			self._color = theme.gizmo[comp] / 255
+			break
+		end
+	end
+end
+
 ---@param direction Vector
 ---@return GizmoScale scale
 local function initialize(direction)
@@ -309,6 +320,10 @@ local function initialize(direction)
 		base._direction = direction
 		base._axis = direction
 		base._color = direction:ToColor()
+		if RagdollPoser.Themes then
+			base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+		end
+
 		RagdollPoser.Log("Set arrow direction to ", direction)
 	end
 	return base

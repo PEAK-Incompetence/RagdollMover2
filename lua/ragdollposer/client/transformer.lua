@@ -217,7 +217,6 @@ function MGR:RestoreDefaults()
 		ent_advbonemerge = function(entity, client, bones, matrices)
 			for _, b in ipairs(bones) do
 				net.WriteUInt(b, RagdollPoser.Constants.MAX_BONE_BITS)
-
 				RagdollPoser.Bonemerge:GetBonemergePose(entity, b, boneMatrix)
 				net.WriteMatrix(boneMatrix)
 			end

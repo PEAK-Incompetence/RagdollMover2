@@ -208,6 +208,12 @@ function ball:GetDirection()
 	return Vector()
 end
 
+---@param theme Theme
+function ball:UpdateTheme(theme)
+	self._color = ColorAlpha(theme.gizmo.ball, 24)
+	self._selectedColor = ColorAlpha(theme.gizmo.ball, 48)
+end
+
 ---@return GizmoBall ball
 local function initialize()
 	local base = ball:Init()
@@ -220,6 +226,10 @@ local function initialize()
 	base.yi = 0
 	base.dx = 0
 	base.dy = 0
+	if RagdollPoser.Themes then
+		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+	end
+
 	---@cast base GizmoBall
 	return base
 end

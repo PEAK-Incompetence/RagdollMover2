@@ -1,4 +1,5 @@
 ---@class GizmoBase
+---@field _color Color
 local Base = {}
 Base.__index = Base
 
@@ -188,5 +189,9 @@ function Base:Transform(directions, deltaProps, transform, accumulations, initia
 ---@param props GizmoProps
 ---@param output VMatrix[]
 function Base:PostTransform(transform, locals, parents, props, output) end
+
+---@param theme Theme
+function Base:UpdateTheme(theme)
+end
 
 return Base

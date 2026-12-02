@@ -12,15 +12,32 @@ MGR.ConstraintLoadType = {
     Prepend = 2,
 }
 
+---@enum ConstraintLoadError
 MGR.ConstraintLoadError = {
     ReadError = 1,
     DeserializeError = 2,
     InvalidError = 3,
 }
 
+---@enum ConstraintSaveError
 MGR.ConstraintSaveError = {
     EmptyError = 1,
-    SaveFailedError = 2,
+    SerializeError = 2,
+    SaveFailedError = 3,
+}
+
+---@enum ThemeLoadError
+MGR.ThemeLoadError = {
+    ReadError = 1,
+    DeserializeError = 2,
+    InvalidError = 3,
+}
+
+---@enum ThemeSaveError
+MGR.ThemeSaveError = {
+    EmptyError = 1,
+    SerializeError = 2,
+    SaveFailedError = 3,
 }
 
 MGR.ConstraintTypeLoad = table.Flip(MGR.ConstraintLoadType)
@@ -127,6 +144,45 @@ function MGR:LoadCustomSubtitles(path)
     MsgN("Load subtitles ", path)
 end
 
+function MGR:LoadTheme(themeName)
+    local themeFile = file.Read("ragdollposer/themes/" .. themeName .. ".txt", "DATA")
+    if not themeFile then
+        return false, MGR.ThemeLoadError.ReadError
+    end
+    ---@type Theme
+    local themeData = util.JSONToTable(themeFile)
+    if not themeData then
+        return false, MGR.ThemeLoadError.DeserializeError
+    end
+    if not themeData.gizmo or not themeData.constraints or not themeData.entity then
+        return false, MGR.ThemeLoadError.InvalidError
+    end
+    return themeData
+end
+
+---@param themeName string
+---@param themeData Theme
+function MGR:SaveTheme(themeName, themeData)
+    if not themeData.constraints or not themeData.entity or not themeData.gizmo then
+        return false, self.ThemeSaveError.EmptyError
+    end
+    local themeStr = util.TableToJSON(themeData, true)
+    if not themeStr then return false, self.ThemeSaveError.SerializeError end
+    local result = file.Write("ragdollposer/themes/" .. themeName .. ".txt", themeStr)
+    if not result then
+        return false, self.ThemeSaveError.SaveFailedError
+    end
+    return true
+end
+
+function MGR:GetThemes()
+    local files = file.Find("ragdollposer/themes/*.txt", "DATA")
+    for i, f in ipairs(files) do
+        files[i] = string.Replace(f, ".txt", "")
+    end
+    return files
+end
+
 local function initializeDirectories()
     if not file.IsDir("ragdollposer", "DATA") then
         file.CreateDir("ragdollposer")
@@ -138,6 +194,10 @@ local function initializeDirectories()
 
     if not file.IsDir("ragdollposer/subtitles", "DATA") then
         file.CreateDir("ragdollposer/subtitles")
+    end
+
+    if not file.IsDir("ragdollposer/themes", "DATA") then
+        file.CreateDir("ragdollposer/themes")
     end
 end
 

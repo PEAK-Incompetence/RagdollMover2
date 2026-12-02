@@ -26,9 +26,6 @@ Base.State = {
 	influence = 1,
 }
 
--- TODO: Provide colors from theming
-local ENABLED_COLOR = Color(255, 255, 255, 128)
-local DISABLED_COLOR = Color(255, 255, 255, 32)
 ---@param target Entity
 ---@param bone integer
 ---@param spriteMat IMaterial
@@ -39,11 +36,11 @@ function Base:DrawIcon(target, bone, spriteMat, enabledColor, disabledColor)
 	if not matrix then
 		return
 	end
-	enabledColor = enabledColor or ENABLED_COLOR
-	disabledColor = disabledColor or DISABLED_COLOR
+	enabledColor = enabledColor or self._enabledColor
+	disabledColor = disabledColor or self._disabledColor
 
 	render.SetMaterial(spriteMat)
-	render.DrawSprite(matrix:GetTranslation(), 2, 2, self.State.enabled and ENABLED_COLOR or DISABLED_COLOR)
+	render.DrawSprite(matrix:GetTranslation(), 2, 2, self.State.enabled and enabledColor or disabledColor)
 end
 
 -- Consider using an enum for types to reduce net cost
@@ -232,7 +229,7 @@ function Base:ValidateBoneName()
 	end
 end
 
----@param preserveBoneName boolean Whether to store bone names as well. Only useful for constraint presets
+---@param preserveBoneName boolean? Whether to store bone names as well. Only useful for constraint presets
 ---@return SerializedConstraint
 function Base:Serialize(preserveBoneName)
 	local state = table.Copy(self.State)
@@ -248,6 +245,8 @@ function Base:Serialize(preserveBoneName)
 	}
 end
 
+local ENABLED_COLOR = Color(255, 255, 255, 128)
+local DISABLED_COLOR = Color(255, 255, 255, 32)
 ---@param state ConstraintState?
 ---@param name string?
 function Base:Init(entity, state, name)
@@ -265,6 +264,8 @@ function Base:Init(entity, state, name)
 
 	base.Properties.name = name or base.Properties.name
 	self._id = id
+	self._enabledColor = ENABLED_COLOR
+	self._disabledColor = DISABLED_COLOR
 	return base
 end
 
@@ -420,6 +421,10 @@ function Base:PostApplyLock(lockedBone, locals, parents, output)
 			worldMatrix[bone] = childMatrix
 		end
 	end
+end
+
+---@param theme Theme
+function Base:UpdateTheme(theme)
 end
 
 return Base

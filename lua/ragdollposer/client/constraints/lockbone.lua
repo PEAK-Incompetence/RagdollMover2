@@ -22,13 +22,11 @@ lock.State = table.Merge(table.Copy(lock.State), {
 local IDENTITY_MATRIX = Matrix()
 IDENTITY_MATRIX:Identity()
 
-local RED = Color(255, 0, 0, 128)
-local DISABLED_RED = ColorAlpha(RED, 32)
 
 local spriteMat = Material(lock.Properties.icon)
 function lock:Draw()
 	self:DrawIcon(self.State.target, self.State.bone, spriteMat)
-	self:DrawIcon(self.State.otherTarget, self.State.otherBone, spriteMat, RED, DISABLED_RED)
+	self:DrawIcon(self.State.otherTarget, self.State.otherBone, spriteMat, self._enabledColor, self._disabledColor)
 end
 
 function lock:ConstructUI(entry, props, state)
@@ -274,6 +272,11 @@ function lock:EvaluatePose(entity, context)
 	parentMatrix:SetScale(LerpVector(influence, snapshot.parent:GetScale(), currentParent:GetScale()))
 
 	for bone, relativeMatrix in pairs(snapshot.locals) do
+		-- TODO: Check if we're selected at all. If we are, then we probably want to skip this
+		-- so we can move our bone however we want
+		-- Might need to do the same thing with descendant children bones so one of our gizmos
+		-- handles the parenting
+
 		local matrix = childMatrices[bone + 1]
 		if matrix then
 			matrix:Set(parentMatrix * relativeMatrix)
@@ -298,11 +301,23 @@ function lock:GetOutputRoot()
 	end
 end
 
+function lock:UpdateTheme(theme)
+	self._enabledColor = ColorAlpha(theme.constraints.lockBoneEnabled, 128)
+	self._disabledColor = ColorAlpha(theme.constraints.lockBoneDisabled, 32)
+end
+
+local RED = Color(255, 0, 0, 128)
+local DISABLED_RED = ColorAlpha(RED, 32)
 local function createConstraint(entity, state, name)
 	local base = lock:Init(entity, state, name)
 	---@cast base BoneLockConstraint
 	base.State.target = base.Owner
 	base:ValidateBoneName()
+	base._enabledColor = RED
+	base._disabledColor = DISABLED_RED
+	if RagdollPoser.Themes then
+		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
+	end
 
 	return base
 end

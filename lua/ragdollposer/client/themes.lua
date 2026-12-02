@@ -75,6 +75,8 @@ local default = {
 	}
 }
 
+MGR.theme = table.Copy(default)
+
 local function validateThemeData(themeData)
 	for category, colorSet in pairs(themeData) do
 		for name, color in pairs(colorSet) do

@@ -255,7 +255,7 @@ function arrow:UpdateTheme(theme)
 	local xyz = { 'x', 'y', 'z' }
 	for _, comp in ipairs(xyz) do
 		if self._direction[comp] > 0 then
-			self._color = theme.gizmo[comp] / 255
+			self._color = theme.gizmo[comp]:ToVector()
 			break
 		end
 	end

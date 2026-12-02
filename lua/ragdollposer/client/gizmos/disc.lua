@@ -329,13 +329,13 @@ end
 ---@param theme Theme
 function disc:UpdateTheme(theme)
 	if self._facesUs then
-		self._color = theme.gizmo.w / 255
+		self._color = theme.gizmo.w:ToVector()
 		return
 	end
 	local xyz = { 'x', 'y', 'z' }
 	for _, comp in ipairs(xyz) do
 		if self._direction[comp] > 0 then
-			self._color = theme.gizmo[comp] / 255
+			self._color = theme.gizmo[comp]:ToVector()
 			break
 		end
 	end

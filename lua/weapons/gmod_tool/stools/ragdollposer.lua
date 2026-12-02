@@ -25,14 +25,37 @@ TOOL.ClientConVar["children_scale"] = 1
 TOOL.ClientConVar["children_move"] = 1
 TOOL.ClientConVar["children_rotate"] = 1
 
+--Thing from legacy so we can get (Advanced) Camera support
+---@param pl Player
+---@param viewent Entity
+local function EyePosAng(pl, viewent)
+	local eyepos, eyeang = pl:EyePos(), pl:EyeAngles()
+	if not viewent then viewent = pl:GetViewEntity() end
+
+	if IsValid(viewent) and viewent ~= pl then
+		eyepos = viewent:GetPos()
+		-- Advanced Camera support
+		if viewent:GetClass() == "hl_camera" and viewent.GetViewOffset then
+			eyepos = viewent:LocalToWorld(viewent:GetViewOffset())
+		end
+	end
+
+	local lookang = pl:GetAimVector():Angle()
+	return eyepos, lookang
+end
+
+
 ---@param tr TraceResult
 function TOOL:LeftClick(tr)
 	local pl = self:GetOwner()
 
+	local viewEnt = pl:GetViewEntity()
+	local eyePos, eyeAng = EyePosAng(pl, viewEnt)
+
 	tr = util.TraceLine({
-		start = tr.StartPos,
-		endpos = tr.StartPos + pl:GetAimVector() * 16384,
-		filter = { pl, pl:GetViewEntity() },
+		start = eyePos,
+		endpos = eyePos + eyeAng:Forward() * 16384,
+		filter = { pl, viewEnt },
 		ignoreworld = RagdollPoser.Helpers.CanXRaySelect(pl, tobool(self:GetClientBool("xray"))),
 	})
 

@@ -24,6 +24,15 @@ local categoryToType = {
 	[MGR.BoneCategory.NonPhys] = RagdollPoser.Bones.BoneType.Manipulate,
 }
 
+local subtitleConVar = CreateClientConVar("ragdollposer_funsubtitles_custom", "", true, false,
+	"The name of the subtitle text file to use for custom tool subtitles, located in garrysmod/data/ragdollposer/subtitles")
+
+local function updateSubtitles(cvar, old, new)
+	MGR:InitializeDraw(new)
+end
+cvars.AddChangeCallback("ragdollposer_funsubtitles_custom", updateSubtitles, "ragdollposer_funsubtitles_custom_callback")
+
+
 ---@param category BoneCategory
 ---@return boolean|BoneType
 function MGR:CategoryToType(category)
@@ -1318,6 +1327,7 @@ function MGR:BuildCPanel(cpanel)
 	hook.Add("RagdollPoser_Gizmo_OffsetChanged", "UI", offsetChanged)
 
 	local misc = makeCategory(cpanel, language.GetPhrase("tool.ragdollposer.misc"), "ControlPanel")
+	misc:SetExpanded(false)
 	local selection = misc:CheckBox("#tool.ragdollposer.selection", "ragdollposer_selection")
 	selection:SetTooltip("#tool.ragdollposer.selection.tooltip")
 	local skeleton = misc:CheckBox("#tool.ragdollposer.skeleton", "ragdollposer_skeleton")
@@ -1330,8 +1340,17 @@ function MGR:BuildCPanel(cpanel)
 	xray:SetTooltip("#tool.ragdollposer.xray.tooltip")
 	local xraySelection = misc:CheckBox("#tool.ragdollposer.xray.selection", "ragdollposer_xray_selection")
 	xraySelection:SetTooltip("#tool.ragdollposer.xray.selection.tooltip")
+
+	-- The subtitle stuff should be the last item in the miscellaneous settings
 	local subtitle = misc:CheckBox("#tool.ragdollposer.misc.funsubtitles", "ragdollposer_funsubtitles")
 	subtitle:SetTooltip("#tool.ragdollposer.misc.funsubtitles.tooltip")
+	local subtitleCustom, subtitleLabel = misc:TextEntry("#tool.ragdollposer.misc.funsubtitles.custom",
+		"ragdollposer_funsubtitles_custom")
+	subtitleCustom:SetTooltip("#tool.ragdollposer.misc.funsubtitles.custom.tooltip")
+	subtitleCustom:SetEnabled(subtitle:GetChecked())
+	function subtitle:OnChange(newVal)
+		subtitleCustom:SetEnabled(newVal)
+	end
 
 	local boneManip = makeCategory(cpanel, language.GetPhrase("tool.ragdollposer.bone.manip"), "ControlPanel")
 
@@ -1376,6 +1395,14 @@ function MGR:BuildCPanel(cpanel)
 
 	preciseBoneManip:SetExpanded(false)
 
+	boneManip:CheckBox("#tool.ragdollposer.mirror", "ragdollposer_mirror")
+	local mirrorCombo = boneManip:ComboBox("#tool.ragdollposer.mirror.axis", "ragdollposer_mirror_axis")
+	mirrorCombo:AddChoice("x", 0)
+	mirrorCombo:AddChoice("y", 1)
+	mirrorCombo:AddChoice("z", 2)
+	local id = GetConVar("ragdollposer_mirror_axis"):GetInt() + 1
+	mirrorCombo:ChooseOption(mirrorMapping[id - 1], id)
+
 	local children = boneManip:CheckBox("#tool.ragdollposer.children", "")
 	local moveChildren = boneManip:CheckBox("#tool.ragdollposer.children.move", "ragdollposer_children_move")
 	local rotateChildren = boneManip:CheckBox("#tool.ragdollposer.children.rotate", "ragdollposer_children_rotate")
@@ -1415,14 +1442,6 @@ function MGR:BuildCPanel(cpanel)
 		children:SetValue(newCheck or rotateChildren:GetChecked() or moveChildren:GetChecked())
 		block = false
 	end
-
-	boneManip:CheckBox("#tool.ragdollposer.mirror", "ragdollposer_mirror")
-	local mirrorCombo = boneManip:ComboBox("#tool.ragdollposer.mirror.axis", "ragdollposer_mirror_axis")
-	mirrorCombo:AddChoice("x", 0)
-	mirrorCombo:AddChoice("y", 1)
-	mirrorCombo:AddChoice("z", 2)
-	local id = GetConVar("ragdollposer_mirror_axis"):GetInt() + 1
-	mirrorCombo:ChooseOption(mirrorMapping[id - 1], id)
 
 	local snapEnable = boneManip:CheckBox("#tool.ragdollposer.snap", "ragdollposer_snap")
 	snapEnable:SetTooltip("#tool.ragdollposer.snap")
@@ -1666,36 +1685,51 @@ function MGR:Initialize(cpanel)
 	end
 end
 
-local firstStart = true
 local base = "#tool.ragdollposer.desc"
 local phraseCount = 0
 local phrase = language.GetPhrase("#tool.ragdollposer.desc1")
 
 function MGR:SelectPhrase(index)
 	index = index or math.random(1, phraseCount)
-	return language.GetPhrase("#tool.ragdollposer.desc" .. index)
+	if
+		GetConVar("ragdollposer_funsubtitles"):GetBool()
+		and subtitleConVar:GetString() ~= ""
+		and self.subtitles[1]
+		and self.subtitles[index]
+	then
+		return self.subtitles[index]
+	else
+		return language.GetPhrase("#tool.ragdollposer.desc" .. index)
+	end
 end
 
 function MGR:DrawPhrase(phrase)
 	language.Add("tool.ragdollposer.desc", phrase)
 end
 
+local lastTime = SysTime()
 -- Load all fun subtitles
-function MGR:InitializeDraw()
-	if firstStart then
-		firstStart = false
-		for i = 1, 50 do
+function MGR:InitializeDraw(subtitleName)
+	subtitleName = subtitleName or ""
+	local subtitles = RagdollPoser.File:LoadSubtitles(subtitleName)
+	self.subtitles = {}
+
+	if subtitleName == "" or not subtitles then
+		for i = 1, 100 do
 			local test = language.GetPhrase(base .. i)
 			if string.find(test, base) then
 				phraseCount = i - 1
-				return
+				break
 			end
 		end
+	elseif subtitles then
+		phraseCount = #subtitles
+		self.subtitles = subtitles
 	end
+	lastTime = -(1 + SysTime() + RealFrameTime())
 end
 
 local math_abs = math.abs
-local lastTime = SysTime()
 function MGR:Draw()
 	local now = SysTime()
 
@@ -1712,7 +1746,137 @@ function MGR:Draw()
 	self:DrawPhrase(phrase)
 end
 
-MGR:InitializeDraw()
+---@return string[]
+function MGR:GetCurrentSubtitles()
+	return self.subtitles or {}
+end
+
+MGR:InitializeDraw(subtitleConVar:GetString())
+
+
+local function buildUI(cPanel)
+	---@class SubtitlePresets: ControlPresets
+	local ctrlPresets = cPanel:ToolPresets("ragdollposer_funsubtitles_custom", {
+		ragdollposer_funsubtitles_custom = ""
+	})
+
+	function ctrlPresets:Update()
+		self:Clear()
+
+		for name, data in pairs(self.Options) do
+			self:AddOption(name, data)
+		end
+	end
+
+	local function updatePresets()
+		local subtitles = RagdollPoser.File:GetSubtitles()
+		local options = {}
+		for _, subtitleName in ipairs(subtitles) do
+			options[subtitleName] = { ragdollposer_funsubtitles_custom = subtitleName }
+		end
+		ctrlPresets:SetOptions(options)
+		ctrlPresets:Update()
+	end
+	updatePresets()
+
+	cPanel:Help("#tool.ragdollposer.subtitles.help")
+
+	local currentSubtitles = MGR:GetCurrentSubtitles()
+
+	local subtitleList = vgui.Create("DListView", cPanel)
+	cPanel:AddItem(subtitleList)
+	subtitleList:SizeTo(-1, 300, 0)
+	subtitleList:AddColumn("#tool.ragdollposer.subtitles.name")
+
+	local addSubtitle = cPanel:Button("#tool.ragdollposer.subtitles.add")
+	local subtitleEntry = cPanel:TextEntry("#tool.ragdollposer.subtitles.name")
+	local selectedSubtitle
+
+	local function addSubtitleButton(index, text)
+		---@class SubtitleLine: DListView_Line
+		local subtitleButton = subtitleList:AddLine(text)
+		subtitleButton.index = index
+		subtitleButton.text = text
+		function subtitleButton:OnSelect()
+			subtitleEntry:SetText(self.text)
+			selectedSubtitle = self
+			MGR:SelectPhrase(index)
+		end
+	end
+
+	local function refreshSubtitles()
+		subtitleList:Clear()
+		for i, text in ipairs(currentSubtitles) do
+			addSubtitleButton(i, text)
+		end
+	end
+
+	function addSubtitle:DoClick()
+		local text = "New subtitle"
+		local index = table.insert(currentSubtitles, text)
+		addSubtitleButton(index, text)
+		phraseCount = #currentSubtitles
+	end
+
+	subtitleEntry:SetUpdateOnType(true)
+	function subtitleEntry:OnValueChange(value)
+		if value and selectedSubtitle then
+			selectedSubtitle.text = value
+			selectedSubtitle:SetValue(1, value)
+			currentSubtitles[selectedSubtitle.index] = value
+			MGR:SelectPhrase(selectedSubtitle.index)
+		end
+	end
+
+	refreshSubtitles()
+
+	local oldSelect = ctrlPresets.OnSelect
+	function ctrlPresets:OnSelect(index, value, data)
+		oldSelect(self, index, value, data)
+
+		MGR:InitializeDraw(value)
+		currentSubtitles = MGR:GetCurrentSubtitles()
+		refreshSubtitles()
+
+		selectedSubtitle = nil
+	end
+
+	ctrlPresets.Button:SetImage("icon16/arrow_refresh.png")
+	function ctrlPresets.Button:DoClick()
+		updatePresets()
+	end
+
+	function ctrlPresets:QuickSaveInternal(text)
+		RagdollPoser.File:SaveSubtitles(text, currentSubtitles)
+		RunConsoleCommand(subtitleConVar:GetName(), text)
+		updatePresets()
+	end
+
+	function ctrlPresets:QuickSavePreset()
+		Derma_StringRequest("#preset.saveas_title", "#preset.saveas_desc", "", function(text)
+			if (not text or text:Trim() == "") then
+				presets.BadNameAlert()
+				return
+			end
+
+			if file.Exists("ragdollposer/subtitles/" .. text .. ".txt", "DATA") then
+				presets.OverwritePresetPrompt(function()
+					self:QuickSaveInternal(text)
+				end)
+				return
+			end
+
+			self:QuickSaveInternal(text)
+		end)
+	end
+end
+
+hook.Remove("PopulateToolMenu", "RagdollPoser_subtitles")
+hook.Add("PopulateToolMenu", "RagdollPoser_subtitles", function()
+	spawnmenu.AddToolMenuOption("Utilities", language.GetPhrase("#tool.ragdollposer.name"), "subtitles", "Subtitles", "",
+		"",
+		buildUI)
+end)
 
 RagdollPoser.UI = MGR
 

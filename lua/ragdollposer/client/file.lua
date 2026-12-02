@@ -26,15 +26,15 @@ MGR.ConstraintSaveError = {
     SaveFailedError = 3,
 }
 
----@enum ThemeLoadError
-MGR.ThemeLoadError = {
+---@enum GenericLoadError
+MGR.GenericLoadError = {
     ReadError = 1,
     DeserializeError = 2,
     InvalidError = 3,
 }
 
----@enum ThemeSaveError
-MGR.ThemeSaveError = {
+---@enum GenericSaveError
+MGR.GenericSaveError = {
     EmptyError = 1,
     SerializeError = 2,
     SaveFailedError = 3,
@@ -147,15 +147,15 @@ end
 function MGR:LoadTheme(themeName)
     local themeFile = file.Read("ragdollposer/themes/" .. themeName .. ".txt", "DATA")
     if not themeFile then
-        return false, MGR.ThemeLoadError.ReadError
+        return false, MGR.GenericLoadError.ReadError
     end
     ---@type Theme
     local themeData = util.JSONToTable(themeFile)
     if not themeData then
-        return false, MGR.ThemeLoadError.DeserializeError
+        return false, MGR.GenericLoadError.DeserializeError
     end
     if not themeData.gizmo or not themeData.constraints or not themeData.entity then
-        return false, MGR.ThemeLoadError.InvalidError
+        return false, MGR.GenericLoadError.InvalidError
     end
     return themeData
 end
@@ -164,19 +164,57 @@ end
 ---@param themeData Theme
 function MGR:SaveTheme(themeName, themeData)
     if not themeData.constraints or not themeData.entity or not themeData.gizmo then
-        return false, self.ThemeSaveError.EmptyError
+        return false, self.GenericSaveError.EmptyError
     end
     local themeStr = util.TableToJSON(themeData, true)
-    if not themeStr then return false, self.ThemeSaveError.SerializeError end
+    if not themeStr then return false, self.GenericSaveError.SerializeError end
     local result = file.Write("ragdollposer/themes/" .. themeName .. ".txt", themeStr)
     if not result then
-        return false, self.ThemeSaveError.SaveFailedError
+        return false, self.GenericSaveError.SaveFailedError
     end
     return true
 end
 
 function MGR:GetThemes()
     local files = file.Find("ragdollposer/themes/*.txt", "DATA")
+    for i, f in ipairs(files) do
+        files[i] = string.Replace(f, ".txt", "")
+    end
+    return files
+end
+
+function MGR:LoadSubtitles(subtitleName)
+    local subtitleFile = file.Read("ragdollposer/subtitles/" .. subtitleName .. ".txt", "DATA")
+    if not subtitleFile then
+        return false, MGR.GenericLoadError.ReadError
+    end
+    local subtitles = util.JSONToTable(subtitleFile)
+    if not subtitles then
+        return false, MGR.GenericLoadError.DeserializeError
+    end
+    if not subtitles[1] then
+        return false, MGR.GenericLoadError.InvalidError
+    end
+    return subtitles
+end
+
+---@param subtitleName string
+---@param subtitleData string[]
+function MGR:SaveSubtitles(subtitleName, subtitleData)
+    if not subtitleData[1] then
+        return false, self.GenericSaveError.EmptyError
+    end
+    local subtitleStr = util.TableToJSON(subtitleData, true)
+    if not subtitleStr then return false, self.GenericSaveError.SerializeError end
+    local result = file.Write("ragdollposer/subtitles/" .. subtitleName .. ".txt", subtitleStr)
+    if not result then
+        return false, self.GenericSaveError.SaveFailedError
+    end
+    return true
+end
+
+function MGR:GetSubtitles()
+    local files = file.Find("ragdollposer/subtitles/*.txt", "DATA")
     for i, f in ipairs(files) do
         files[i] = string.Replace(f, ".txt", "")
     end

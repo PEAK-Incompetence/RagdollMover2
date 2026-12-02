@@ -216,11 +216,27 @@ local function buildUI(cPanel)
 		colorPicker:SetEnabled(false)
 	end
 
-	local quickSaveInternal = ctrlPresets.QuickSaveInternal
 	function ctrlPresets:QuickSaveInternal(text)
 		RagdollPoser.File:SaveTheme(text, MGR.theme)
 		RunConsoleCommand("ragdollposer_theme", text)
-		quickSaveInternal(self, text)
+	end
+
+	function ctrlPresets:QuickSavePreset()
+		Derma_StringRequest("#preset.saveas_title", "#preset.saveas_desc", "", function(text)
+			if (not text or text:Trim() == "") then
+				presets.BadNameAlert()
+				return
+			end
+
+			if file.Exists("ragdollposer/themes/" .. text .. ".txt", "DATA") then
+				presets.OverwritePresetPrompt(function()
+					self:QuickSaveInternal(text)
+				end)
+				return
+			end
+
+			self:QuickSaveInternal(text)
+		end)
 	end
 end
 hook.Remove("PopulateToolMenu", "RagdollPoser_Themes")

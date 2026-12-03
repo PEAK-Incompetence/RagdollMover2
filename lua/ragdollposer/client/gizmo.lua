@@ -86,6 +86,12 @@ local MGR = {
 		selected = YELLOW,
 		outlineColor = BLACK,
 		outlineWidth = OUTLINE_WIDTH,
+		vector = {
+			GREEN,
+			RED,
+			CYAN,
+			color_white
+		},
 		boneTypeToColor = {
 			[RagdollPoser.Bones.BoneType.Invalid] = color_white,
 			[RagdollPoser.Bones.BoneType.Physics] = GREEN,
@@ -510,6 +516,7 @@ function MGR:PreTransform()
 	self._transformedBoneSet = {}
 	self._transformed = {}
 	self._initials = {}
+	self._movingInitials = {}
 	self._parents = {}
 	self._accumulations = {}
 	-- TODO: Track pivots for each bone, if I wanted to add the ability to rotate all bones by their individual axis
@@ -599,6 +606,7 @@ function MGR:PreTransform()
 				self._localMatrices[client] = self._localMatrices[client] or {}
 				self._parents[client] = self._parents[client] or {}
 				self._initials[client] = self._initials[client] or {}
+				self._movingInitials[client] = self._movingInitials[client] or {}
 				self._transformedBoneSet[client] = self._transformedBoneSet[client] or {}
 				self._transformedBones[client] = self._transformedBones[client] or {}
 				self._transformed[client] = self._transformed[client] or {}
@@ -611,6 +619,7 @@ function MGR:PreTransform()
 					self._constraintMatrices[client][bone] = {}
 					self._localMatrices[client][bone] = self._localMatrices[client][bone] or {}
 					self._initials[client][bone] = self._initials[client][bone] or {}
+					self._movingInitials[client][bone] = self._movingInitials[client][bone] or {}
 					recursiveMatrixCopy(
 						client,
 						matrices,
@@ -1203,6 +1212,15 @@ local function updateTheme(theme)
 	gizmoTheme.selected = theme.gizmo.selected
 	gizmoTheme.outlineColor = theme.gizmo.outlineColor
 	gizmoTheme.outlineWidth = theme.gizmo.outlineWidth
+	-- The order is off here cause one of our gizmos accumulation
+	-- indices are off
+	-- doesn't hurt us though. just keep this in mind
+	gizmoTheme.vector = {
+		theme.gizmo.y,
+		theme.gizmo.x,
+		theme.gizmo.z,
+		theme.gizmo.w,
+	}
 
 	for _, direction in ipairs(MGR._directions) do
 		direction:UpdateTheme(theme)
@@ -1584,6 +1602,44 @@ function MGR:DrawGrid()
 	)
 end
 
+-- Draw accumulation values per bone on screen, using the
+-- the selected gizmo's draw moving functions
+function MGR:DrawMoving2D()
+	local selection = RagdollPoser.Selection:GetSelection()
+	local gizmo = self._directions[self._gizmoIndex]
+	local themeProps = self._themeProps
+	local props = self._gizmoProps
+	for i = 1, #selection - 1, 2 do
+		local bone, client = selection[i], selection[i + 1]
+		---@cast bone integer
+		---@cast client ClientEntity
+
+		if self._accumulations[client][bone] then
+			gizmo:DrawMoving2D(props, themeProps, client, bone, self._accumulations[client][bone],
+				self._movingInitials[client][bone])
+		end
+	end
+end
+
+-- Draw accumulation values per bone on screen, using the
+-- the selected gizmo's draw moving functions
+function MGR:DrawMoving3D()
+	local selection = RagdollPoser.Selection:GetSelection()
+	local gizmo = self._directions[self._gizmoIndex]
+	local themeProps = self._themeProps
+	local props = self._gizmoProps
+	for i = 1, #selection - 1, 2 do
+		local bone, client = selection[i], selection[i + 1]
+		---@cast bone integer
+		---@cast client ClientEntity
+
+		if self._accumulations[client][bone] then
+			gizmo:DrawMoving3D(props, themeProps, client, bone, self._accumulations[client][bone],
+				self._movingInitials[client][bone])
+		end
+	end
+end
+
 function MGR:Render()
 	cam.Start2D()
 	local mouseHovered = self:DrawBones()
@@ -1600,7 +1656,16 @@ function MGR:Render()
 		self:DrawGrid()
 	end
 	self:Draw()
+	if self:IsMoving() then
+		self:DrawMoving3D()
+	end
 	cam.End3D()
+
+	cam.Start2D()
+	if self:IsMoving() then
+		self:DrawMoving2D()
+	end
+	cam.End2D()
 
 	-- Draw selected bone
 end

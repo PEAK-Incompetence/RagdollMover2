@@ -47,6 +47,37 @@ function sidemove:Draw(props, selected)
 	render.CullMode(MATERIAL_CULLMODE_CCW)
 end
 
+---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function sidemove:DrawMoving2D(props, themeProps, client, bone, accumulations, initials)
+	local x, y = input.GetCursorPos()
+
+	local j = 0
+	local vector = themeProps.vector
+	for i = 1, 3 do
+		local move = Format("%.2f", accumulations[i])
+
+		if math.abs(accumulations[i]) > 0 then
+			j = j + 1
+			draw.SimpleTextOutlined(
+				move,
+				"RagdollPoserFont",
+				x + 10 + (j - 1) * 40,
+				y - 20,
+				vector[i],
+				TEXT_ALIGN_LEFT,
+				TEXT_ALIGN_TOP,
+				themeProps.outlineWidth,
+				themeProps.outlineColor
+			)
+		end
+	end
+end
+
 local tempMin, tempMax = Vector(-1, -1, -1), Vector(1, 1, 1)
 
 function sidemove:Intersect(eyepos, direction, props)

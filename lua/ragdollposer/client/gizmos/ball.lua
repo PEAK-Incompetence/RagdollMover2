@@ -40,6 +40,57 @@ function ball:Intersect(eyepos, direction, props)
 end
 
 ---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function ball:DrawMoving2D(props, themeProps, client, bone, accumulations, initials)
+	local x, y = input.GetCursorPos()
+
+	local degrees = Format("%.2f⁰", accumulations[1])
+	local center = props.finalPos:ToScreen()
+	if center.visible then
+		surface.SetDrawColor(self._color)
+		surface.DrawLine(center.x, center.y, x, y)
+	end
+	draw.SimpleTextOutlined(
+		degrees,
+		"RagdollPoserFont",
+		x + 10,
+		y - 20,
+		color_white,
+		TEXT_ALIGN_LEFT,
+		TEXT_ALIGN_TOP,
+		themeProps.outlineWidth,
+		themeProps.outlineColor
+	)
+end
+
+---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function ball:DrawMoving3D(props, themeProps, client, bone, accumulations, initials)
+	local initialPos = initials[1]
+	local scale = props.scale
+	if not initialPos then
+		-- move the initialpos onto the edge of the disc
+		-- then rotate the vector using the axis and degrees thingy
+		local eyePos, eyeVec, eyeAng = RagdollPoser.View:GetView()
+		local hit = util.IntersectRayWithSphere(eyePos, eyeVec * 16384, props.finalPos,
+			scale * BALL_SCALE * scaleMultiplier)
+		initialPos = eyePos + hit * eyeVec
+		initials[1] = initialPos
+	end
+
+	render.DrawLine(props.finalPos, initialPos, self._color, true)
+end
+
+
+---@param props GizmoProps
 ---@param selected boolean
 function ball:Draw(props, selected)
 	if not props.drawsphere then
@@ -139,9 +190,9 @@ function ball:Transform(directions, deltaProps, transform, accumulations, initia
 	local axis = right * dy + up * dx
 	axis:Normalize()
 
-	accumulations[1] = accumulations[1] + angle
+	accumulations[1] = angle
 	if props.snap then
-		local snap = math.Truncate(accumulations[1] / props.snapValue) * props.snapValue
+		local snap = math.Truncate(angle / props.snapValue) * props.snapValue
 		angle = snap - quatInfo[4]
 		quatInfo[4] = snap
 	end

@@ -121,6 +121,61 @@ function disc:Draw(props, selected)
 	end
 end
 
+---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function disc:DrawMoving2D(props, themeProps, client, bone, accumulations, initials)
+	local x, y = input.GetCursorPos()
+
+	local degrees = Format("%.2f⁰", accumulations[1])
+
+	draw.SimpleTextOutlined(
+		degrees,
+		"RagdollPoserFont",
+		x + 10,
+		y - 20,
+		color_white,
+		TEXT_ALIGN_LEFT,
+		TEXT_ALIGN_TOP,
+		themeProps.outlineWidth,
+		themeProps.outlineColor
+	)
+end
+
+local BLACK = Color(0, 0, 0)
+
+---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function disc:DrawMoving3D(props, themeProps, client, bone, accumulations, initials)
+	local num = accumulations[1]
+	local initialPos = initials[1]
+	local scale = self._facesUs and props.scale * 1.3 or props.scale * 1.03
+	if not initialPos then
+		-- move the initialpos onto the edge of the disc
+		-- then rotate the vector using the axis and degrees thingy
+		local eyePos, eyeVec, eyeAng = RagdollPoser.View:GetView()
+		local hit = util.IntersectRayWithPlane(eyePos, eyeVec * 16384, props.finalPos, self._axis)
+		initialPos = (hit - props.finalPos):GetNormalized() * scale + props.finalPos
+		initials[1] = initialPos
+	end
+	local rotated = (initialPos - props.finalPos):Angle()
+	rotated:RotateAroundAxis(self._axis, num)
+	local newPos = rotated:Forward() * scale + props.finalPos
+
+	local color = self._color:ToColor()
+	local darken = color:Lerp(color_black, 0.5)
+
+	render.DrawLine(props.finalPos, initialPos, darken, true)
+	render.DrawLine(props.finalPos, newPos, color, true)
+end
+
 function disc:UpdateOrientation(orientation, props)
 	if orientation == RagdollPoser.Gizmo.Orientation.Local then
 		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, props.ang)

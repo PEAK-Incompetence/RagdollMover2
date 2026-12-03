@@ -137,6 +137,22 @@ function Base:DrawGrid(origin, axis, scale, width, snapValue)
 end
 
 ---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function Base:DrawMoving2D(props, themeProps, client, bone, accumulations, initials) end
+
+---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function Base:DrawMoving3D(props, themeProps, client, bone, accumulations, initials) end
+
+---@param props GizmoProps
 ---@param selected boolean
 function Base:Draw(props, selected) end
 

@@ -82,6 +82,31 @@ function scale:Draw(props, selected)
 end
 
 ---@param props GizmoProps
+---@param themeProps table
+---@param client ClientEntity
+---@param bone integer
+---@param accumulations number[]
+---@param initials table
+function scale:DrawMoving2D(props, themeProps, client, bone, accumulations, initials)
+	local x, y = input.GetCursorPos()
+
+	local move = Format("%.2f", accumulations[1])
+
+	draw.SimpleTextOutlined(
+		move,
+		"RagdollPoserFont",
+		x + 10,
+		y - 20,
+		color_white,
+		TEXT_ALIGN_LEFT,
+		TEXT_ALIGN_TOP,
+		themeProps.outlineWidth,
+		themeProps.outlineColor
+	)
+end
+
+
+---@param props GizmoProps
 ---@return Vector axis
 function scale:GetDirection(props)
 	return self._axis

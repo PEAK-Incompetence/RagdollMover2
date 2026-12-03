@@ -89,7 +89,8 @@ function arrow:Draw(props, selected)
 
 	render.DrawBeam(props.finalPos, endPos, props.scale * 0.5, 0, 1)
 	if RagdollPoser.Gizmo:IsMoving() then
-		render.DrawLine(props.finalPos - self._axis * 1000, props.finalPos + self._axis * 1000, color_white, true)
+		render.DrawLine(props.finalPos - self._axis * 1000, props.finalPos + self._axis * 1000, self._color:ToColor(),
+			true)
 	end
 end
 

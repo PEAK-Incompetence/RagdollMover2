@@ -117,7 +117,8 @@ function disc:Draw(props, selected)
 
 	drawQuad(mat, color, props.finalPos, self._axis, discScale * props.scale, props.width)
 	if RagdollPoser.Gizmo:IsMoving() then
-		render.DrawLine(props.finalPos - self._axis * 1000, props.finalPos + self._axis * 1000, color_white, true)
+		render.DrawLine(props.finalPos - self._axis * 1000, props.finalPos + self._axis * 1000, self._color:ToColor(),
+			true)
 	end
 end
 

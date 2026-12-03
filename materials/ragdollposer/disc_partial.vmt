@@ -1,7 +1,12 @@
 screenspace_general
 {
-    $vertexshader "rgp_vs20"
-	$pixshader "rgp_disc_partial_ps20b"
+    $vertexshader "rgp_vs30"
+	$pixshader "rgp_disc_partial_ps30"
+	"<dx95"
+	{		
+		$vertexshader "rgp_vs20"
+		$pixshader "rgp_disc_partial_ps20b"
+	}
 
 	$linearwrite	1
 	$depthtest	1

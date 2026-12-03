@@ -4,7 +4,6 @@ screenspace_general
 	$pixshader "rgp_arrow_ps64"
 
 	$basetexture "ragdollposer/arrow3"
-	$alphatest 1
 
 	$linearwrite	1
 	$depthtest	1

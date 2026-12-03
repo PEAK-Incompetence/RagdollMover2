@@ -11,8 +11,16 @@ local scale = include("base.lua")
 
 local dxLevel = render.GetDXLevel()
 local dx11 = dxLevel >= 110 and dxLevel <= 114
+local dx12 = dxLevel == 120
 
-local scaleMaterial = Material(dx11 and "ragdollposer/scale_dx11" or "ragdollposer/scale")
+local path = "ragdollposer/scale"
+local dxPath = ""
+if dx12 then
+	dxPath = "_dx12"
+elseif dx11 then
+	dxPath = "_dx11"
+end
+local scaleMaterial = Material(path .. dxPath)
 local texture = scaleMaterial:GetTexture("$basetexture")
 local width, height = texture:Width(), texture:Height()
 
@@ -271,7 +279,9 @@ end
 
 ---Move children by default. Otherwise, we do scaling just like the inflator
 function scale:PostTransform(transform, locals, parents, props, output)
-	if not props.childrenScale then return end
+	if not props.childrenScale then
+		return
+	end
 
 	local worldMatrix = {}
 	local worldMatrixCount = 0
@@ -301,7 +311,7 @@ function scale:FinishTransform() end
 
 ---@param theme Theme
 function scale:UpdateTheme(theme)
-	local xyz = { 'x', 'y', 'z' }
+	local xyz = { "x", "y", "z" }
 	for _, comp in ipairs(xyz) do
 		if self._direction[comp] > 0 then
 			self._color = theme.gizmo[comp]:ToVector()

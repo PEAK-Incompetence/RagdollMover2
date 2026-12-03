@@ -3,8 +3,6 @@ screenspace_general
     $vertexshader "rgp_grid_vs50"
 	$pixshader "rgp_grid_ps50"
 
-	// $alphablend	1
-	$alphatest 1
 	$translucent 1
 
 	$depthtest	1

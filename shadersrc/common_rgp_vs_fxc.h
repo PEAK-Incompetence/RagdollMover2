@@ -27,7 +27,7 @@ struct VS_INPUT
 
 struct VS_OUTPUT
 {
-    #if defined(DX11)
+    #if defined(DX11) || defined(DX12)
 	float4 projPos : SV_Position; // Screen space position
     #else
 	float4 projPos : POSITION;
@@ -54,7 +54,7 @@ VS_OUTPUT main(VS_INPUT v)
 
 	VS_OUTPUT output = (VS_OUTPUT)0;
 	output.projPos = projPos;
-	output.uv = v.uv.xy;
+	output.uv = v.uv;
     output.depth = saturate(1.0 - normalizedDist);
     
 	return output;

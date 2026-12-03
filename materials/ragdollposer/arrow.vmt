@@ -5,7 +5,6 @@ screenspace_general
 
 	$basetexture "ragdollposer/arrow3"
 	// $alphablend	1
-	$alphatest 1
 	$translucent 1
 	$linearwrite	1
 

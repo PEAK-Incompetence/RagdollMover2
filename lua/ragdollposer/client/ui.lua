@@ -969,7 +969,8 @@ end
 ---@param bone integer
 ---@param sliderType GizmoMode
 local function convertTransformToStr(entity, bone, sliderType)
-	local matrix = entity:GetBoneMatrix(bone)
+	-- FIXME: Client entity sometimes doesn't return a bone matrix. Why?
+	local matrix = entity:GetBoneMatrix(bone) or Matrix()
 	local transform
 	if sliderType == RagdollPoser.Gizmo.Mode.Translation then
 		transform = matrix:GetTranslation()

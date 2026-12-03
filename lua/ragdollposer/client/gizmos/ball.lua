@@ -192,8 +192,8 @@ function ball:Transform(directions, deltaProps, transform, accumulations, initia
 
 	accumulations[1] = angle
 	if props.snap then
-		local snap = math.Truncate(angle / props.snapValue) * props.snapValue
-		angle = snap - quatInfo[4]
+		local snap = math.Truncate(accumulations[1] / props.snapValue) * props.snapValue
+		angle = snap
 		quatInfo[4] = snap
 	end
 

@@ -256,15 +256,15 @@ function sidescale:Transform(directions, deltaProps, transform, accumulations, i
 		lengthA = lengthA * 0.5
 		lengthB = lengthB * 0.5
 	end
-	accumulations[1] = accumulations[1] + lengthA
-	accumulations[2] = accumulations[2] + lengthB
+	accumulations[1] = lengthA
+	accumulations[2] = lengthB
 
 	-- FIXME: Scale snapping seems to oscillate weirdly
 	if props.snap then
 		local snapA = math.Truncate(accumulations[1] / props.snapValue) * props.snapValue
 		local snapB = math.Truncate(accumulations[2] / props.snapValue) * props.snapValue
-		lengthA = (snapA - initialTransformTable[#initialTransformTable - 1]) * 0.1
-		lengthB = (snapB - initialTransformTable[#initialTransformTable]) * 0.1
+		lengthA = snapA
+		lengthB = snapB
 		initialTransformTable[#initialTransformTable - 1] = snapA
 		initialTransformTable[#initialTransformTable] = snapB
 	end

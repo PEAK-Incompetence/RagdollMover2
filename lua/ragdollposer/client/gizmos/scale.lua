@@ -256,12 +256,12 @@ function scale:Transform(directions, deltaProps, transform, accumulations, initi
 	if props.precision then
 		length = length * 0.5
 	end
-	accumulations[1] = accumulations[1] + length
+	accumulations[1] = length
 
 	-- FIXME: Scale snapping seems to oscillate weirdly
 	if props.snap then
 		local snap = math.Truncate(accumulations[1] / props.snapValue) * props.snapValue
-		length = (snap - initialTransformTable[4]) * 0.1
+		length = snap
 		initialTransformTable[4] = snap
 	end
 

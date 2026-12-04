@@ -109,6 +109,38 @@ local function sendSubPose(len, ply)
 end
 RagdollPoser.Networking.DefineReceiver("SendSubPose", sendSubPose)
 
+---@param ent Entity
+---@param physBone integer
+---@param shouldFreeze boolean
+---@param doDescendants boolean
+local function freezeBone(ent, physBone, shouldFreeze, doDescendants)
+	local physObj = IsValid(ent) and ent:GetPhysicsObjectNum(physBone)
+	if physObj then
+		physObj:Wake()
+		physObj:EnableMotion(not shouldFreeze)
+	end
+	local bone = ent:TranslatePhysBoneToBone(physBone)
+	local children = ent:GetChildBones(bone)
+	local doDescendants = doDescendants and children[1]
+	if doDescendants then
+		for _, child in ipairs(children) do
+			local physChild = RagdollPoser.Helpers.BoneToPhysBone(ent, child)
+			if physChild >= 0 then
+				freezeBone(ent, physChild, shouldFreeze, doDescendants)
+			end
+		end
+	end
+end
+
+local function boneFreezeCallback(len, ply)
+	local ent = net.ReadEntity()
+	local physBone = net.ReadUInt(RagdollPoser.Constants.MAX_PHYSBONE_BITS)
+	local shouldFreeze = net.ReadBool()
+	local doDescendants = net.ReadBool()
+	freezeBone(ent, physBone, shouldFreeze, doDescendants)
+end
+RagdollPoser.Networking.DefineReceiver("BoneFreeze", boneFreezeCallback)
+
 local copiedEntities = {}
 local function trackEntityDuplicators(entity)
 	duplicator.ClearEntityModifier(entity, MGR.DuplicatorKey)

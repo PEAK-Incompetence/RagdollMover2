@@ -777,24 +777,43 @@ function MGR:ResetMenu(client, bone, keepOpen, parentMenu)
 		menu = DermaMenu(keepOpen)
 	end
 
-	menu:AddOption("#tool.ragdollposer.all", function()
-		-- TODO: Implement reset all
-		-- RagdollPoser.Gizmo:ResetSelected(4, bone, client)
+	---@param gizmoMode GizmoMode
+	---@param children boolean
+	local function resetBone(gizmoMode, children)
+		RagdollPoser.Gizmo:ResetSelected(gizmoMode, bone, client, children)
+	end
+	local sub
+	sub = menu:AddSubMenu("#tool.ragdollposer.all", function()
+		resetBone(4, false)
 	end)
-	menu:AddOption("#tool.ragdollposer.pos", function()
-		RagdollPoser.Gizmo:ResetSelected(RagdollPoser.Gizmo.Mode.Translation, bone, client)
+	sub:AddOption("#tool.ragdollposer.bone.children", function()
+		resetBone(4, true)
 	end)
-	menu:AddOption("#tool.ragdollposer.ang", function()
-		RagdollPoser.Gizmo:ResetSelected(RagdollPoser.Gizmo.Mode.Rotation, bone, client)
+	sub = menu:AddSubMenu("#tool.ragdollposer.pos", function()
+		resetBone(RagdollPoser.Gizmo.Mode.Translation, false)
 	end)
-	menu:AddOption("#tool.ragdollposer.scale", function()
-		RagdollPoser.Gizmo:ResetSelected(RagdollPoser.Gizmo.Mode.Scale, bone, client)
+	sub:AddOption("#tool.ragdollposer.bone.children", function()
+		resetBone(RagdollPoser.Gizmo.Mode.Translation, true)
+	end)
+	sub = menu:AddSubMenu("#tool.ragdollposer.ang", function()
+		resetBone(RagdollPoser.Gizmo.Mode.Rotation, false)
+	end)
+	sub:AddOption("#tool.ragdollposer.bone.children", function()
+		resetBone(RagdollPoser.Gizmo.Mode.Rotation, true)
+	end)
+	sub = menu:AddSubMenu("#tool.ragdollposer.scale", function()
+		resetBone(RagdollPoser.Gizmo.Mode.Scale, false)
+	end)
+	sub:AddOption("#tool.ragdollposer.bone.children", function()
+		resetBone(RagdollPoser.Gizmo.Mode.Scale, true)
 	end)
 
 	if not parentMenu then
 		menu:Open()
 	end
 end
+
+RagdollPoser.Networking.BoneFreeze = RagdollPoser.Networking.DefineSender("BoneFreeze")
 
 --- Show options for manipulating bones
 --- @param client ClientEntity
@@ -809,12 +828,39 @@ function MGR:BoneMenu(client, bone, keepOpen, parentMenu)
 		menu = DermaMenu(keepOpen)
 	end
 
-	menu:AddOption("#tool.ragdollposer.bone.scale.zero", function()
-		RagdollPoser.Gizmo:ScaleZero(bone, client)
+	local sub = menu:AddSubMenu("#tool.ragdollposer.bone.scale.zero", function()
+		RagdollPoser.Gizmo:ScaleZero(bone, client, false)
 	end)
-	menu:AddOption("#tool.ragdollposer.bone.scale.zero.children", function()
-		-- TODO: Implement recursive children operation in Gizmo
+	sub:AddOption("#tool.ragdollposer.bone.children", function()
+		RagdollPoser.Gizmo:ScaleZero(bone, client, true)
 	end)
+	local entity = RagdollPoser.Entity:GetEntityFromClient(client)
+	local physBone = bone and RagdollPoser.Helpers.BoneToPhysBone(client, bone) or -1
+	if physBone >= 0 and bone and RagdollPoser.Bones:GetBoneType(client, bone) == RagdollPoser.Bones.BoneType.Physics then
+		local function freezeBone(shouldFreeze, doDescendants)
+			RagdollPoser.Networking.BoneFreeze()
+			net.WriteEntity(entity)
+			net.WriteUInt(physBone, RagdollPoser.Constants.MAX_PHYSBONE_BITS)
+			net.WriteBool(shouldFreeze)
+			net.WriteBool(doDescendants)
+			net.SendToServer()
+		end
+
+		menu:AddSpacer()
+		local sub = menu:AddSubMenu("#tool.ragdollposer.bone.freeze", function()
+			freezeBone(true, false)
+		end)
+		sub:AddOption("#tool.ragdollposer.bone.children", function()
+			freezeBone(true, true)
+		end)
+		local sub = menu:AddSubMenu("#tool.ragdollposer.bone.unfreeze", function()
+			freezeBone(false, false)
+		end)
+		sub:AddOption("#tool.ragdollposer.bone.children", function()
+			freezeBone(false, true)
+		end)
+	end
+	menu:AddSpacer()
 	menu:AddOption("#tool.ragdollposer.bone.copy", function()
 		RagdollPoser.Entity:ExposeBones(client)
 		SetClipboardText(client:GetBoneName(bone))

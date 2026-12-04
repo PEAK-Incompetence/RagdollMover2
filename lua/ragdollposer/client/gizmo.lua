@@ -994,7 +994,8 @@ end
 ---@param transformType GizmoMode
 ---@param bone integer?
 ---@param entity ClientEntity?
-function MGR:ResetSelected(transformType, bone, entity)
+---@param children boolean? Whether to reset descendant bones
+function MGR:ResetSelected(transformType, bone, entity, children)
 	local selection = RagdollPoser.Selection:GetSelection()
 	if not selection[1] and not bone and not entity then
 		return
@@ -1014,7 +1015,6 @@ function MGR:ResetSelected(transformType, bone, entity)
 		end
 
 		if resetAll or transformType == self.Mode.Scale then
-			-- TODO: Also reset translation and rotation back to local offsets
 			local function resetDescendantScales(parentBone)
 				local parentMatrix = matrices[parentBone + 1]
 				if not parentMatrix then
@@ -1031,7 +1031,9 @@ function MGR:ResetSelected(transformType, bone, entity)
 			end
 
 			selectedMatrix:SetScale(Vector(1, 1, 1))
-			resetDescendantScales(bone)
+			if children then
+				resetDescendantScales(bone)
+			end
 		end
 
 		if resetAll or transformType == self.Mode.Translation or transformType == self.Mode.Rotation then
@@ -1047,8 +1049,18 @@ function MGR:ResetSelected(transformType, bone, entity)
 				for _, childBone in ipairs(client:GetChildBones(parentBone)) do
 					local childMatrix = matrices[childBone + 1]
 					if childMatrix then
+						local d = defaultPose[childBone + 1]
 						local inverseParent = parentMatrix:GetInverse() or parentMatrix:GetInverseTR()
-						descendantLocals[childBone] = inverseParent * childMatrix
+						local localPose = inverseParent * childMatrix
+						if children then
+							if resetAll or transformType == self.Mode.Translation then
+								localPose:SetTranslation(d[3])
+							end
+							if resetAll or transformType == self.Mode.Rotation then
+								localPose:SetAngles(d[4])
+							end
+						end
+						descendantLocals[childBone] = localPose
 						saveDescendants(childBone)
 					end
 				end
@@ -1074,6 +1086,7 @@ function MGR:ResetSelected(transformType, bone, entity)
 					parentMatrix:GetAngles()
 				)
 
+				-- TODO: Check for lock constraints. Those shouldn't move
 				if resetAll or transformType == self.Mode.Translation then
 					selectedMatrix:SetTranslation(resetPos)
 				end
@@ -1094,6 +1107,7 @@ function MGR:ResetSelected(transformType, bone, entity)
 					for _, childBone in ipairs(client:GetChildBones(parentBoneToRestore)) do
 						local childMatrix = matrices[childBone + 1]
 						local localMatrix = descendantLocals[childBone]
+						-- TODO: Check for lock constraints. Those shouldn't move
 						if childMatrix and localMatrix then
 							childMatrix:Set(parent * localMatrix)
 							restoreDescendants(childBone)
@@ -1133,19 +1147,28 @@ local zeroScale = Vector(0.0001, 0.0001, 0.0001)
 
 --- @param bone integer
 --- @param client ClientEntity
-function MGR:ScaleZero(bone, client)
-	local function handleScale(bone, client)
-		local matrices = RagdollPoser.Entity:GetMatricesFromClient(client)
+--- @param children boolean
+function MGR:ScaleZero(bone, client, children)
+	local matrices = RagdollPoser.Entity:GetMatricesFromClient(client)
+	local function handleScale(bone)
 		local matrix = matrices[bone + 1]
 		if matrix then
 			matrix:SetScale(zeroScale)
 		end
 	end
+	local function scaleDescendantZero(parentBone)
+		for _, childBone in ipairs(client:GetChildBones(parentBone)) do
+			handleScale(childBone)
+			scaleDescendantZero(childBone)
+		end
+	end
 
 	self:SetOperating(true)
 	local targetSelection = {}
-	-- TODO: add recursive check
-	handleScale(bone, client)
+	handleScale(bone)
+	if children then
+		scaleDescendantZero(bone)
+	end
 	targetSelection = { bone, client }
 
 	local complete = table.Copy(targetSelection)

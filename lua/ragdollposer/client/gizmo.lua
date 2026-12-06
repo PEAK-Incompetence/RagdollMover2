@@ -612,10 +612,10 @@ function MGR:PreTransform()
 				self._transformed[client] = self._transformed[client] or {}
 				self._accumulations[client] = self._accumulations[client] or {}
 				for i, bone in ipairs(bones) do
-					local boneMatrix = client:GetBoneMatrix(bone)
+					local boneMatrix = matrices[bone + 1]
 					-- We initialize an array of three zeroes, corresponding to the XYZ axes
 					self._accumulations[client][bone] = self._accumulations[client][bone] or { 0, 0, 0 }
-					self._matrices[client][bone] = boneMatrix
+					self._matrices[client][bone] = boneMatrix * IDENTITY_MATRIX
 					self._constraintMatrices[client][bone] = {}
 					self._localMatrices[client][bone] = self._localMatrices[client][bone] or {}
 					self._initials[client][bone] = self._initials[client][bone] or {}

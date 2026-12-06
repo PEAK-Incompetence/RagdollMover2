@@ -236,6 +236,9 @@ local function checkShadowDisabled(entity)
 		(not IsValid(entity:GetParent()) or noShadowList[entity:GetClass()])
 end
 
+local staticMatrix = Matrix()
+local modelScaleVector = Vector()
+
 ---@param self ClientEntity
 ---@param numbones integer
 ---@param staticProp boolean? Only called from explicitly
@@ -246,6 +249,8 @@ local function clientBoneManipulator(self, numbones, staticProp)
 	local renderBounds = MGR.EntityRenderBounds[entity]
 	local static = static:GetBool()
 	local isMoving = RagdollPoser.Gizmo:IsMoving() or RagdollPoser.Gizmo:IsOperating()
+	local mdlScale = entity:GetModelScale()
+	modelScaleVector:SetUnpacked(mdlScale, mdlScale, mdlScale)
 
 	if not matrixSet then
 		return
@@ -270,7 +275,13 @@ local function clientBoneManipulator(self, numbones, staticProp)
 			if staticProp then
 				self:SetPos(m:GetTranslation())
 				self:SetAngles(m:GetAngles())
-				self:EnableMatrix("EnableMatrix", m)
+				staticMatrix:Set(m)
+				staticMatrix:SetTranslation(vector_origin)
+				staticMatrix:SetAngles(angle_zero)
+				-- TODO: Model scale support for gizmo transformations
+				staticMatrix:Scale(modelScaleVector)
+				self:EnableMatrix("RenderMultiply", staticMatrix)
+				self:DestroyShadow()
 			elseif name ~= "__INVALIDBONE__" then
 				self:SetBoneMatrix(b, m)
 			end
@@ -301,6 +312,8 @@ local function updateStaticProps()
 	end
 end
 hook.Remove("PreDrawOpaqueRenderables", "RagdollPoser_Entity_StaticProps")
+hook.Remove("Think", "RagdollPoser_Entity_StaticProps")
+hook.Remove("Tick", "RagdollPoser_Entity_StaticProps")
 hook.Add("PreDrawOpaqueRenderables", "RagdollPoser_Entity_StaticProps", updateStaticProps)
 
 function MGR:CreateEntities()

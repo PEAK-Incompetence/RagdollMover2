@@ -260,7 +260,7 @@ local sendTransformMap = {
 
 			output:Identity()
 			output:Set(finalLocal)
-			output:SetScale(currentMatrix:GetScale())
+			output:SetScale(bmMatrices[bone + 1]:GetScale())
 		else
 			local currentMatrix = bmMatrices[bone + 1]
 			output:Identity()

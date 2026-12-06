@@ -45,6 +45,7 @@ local boneMatrix = Matrix()
 boneMatrix:Identity()
 
 local function genericPhysics(entity, client, bones, matrices)
+	local staticProp = RagdollPoser.Helpers.IsStaticProp(entity)
 	for _, b in ipairs(bones) do
 		net.WriteUInt(b, RagdollPoser.Constants.MAX_BONE_BITS)
 		local matrix = matrices[b + 1]
@@ -52,7 +53,11 @@ local function genericPhysics(entity, client, bones, matrices)
 		local physbone = RagdollPoser.Helpers.BoneToPhysBone(entity, b)
 		if physbone >= 0 then
 			-- Send world transforms and everything
-			fixAngleOffset(entity, b, matrix)
+			if not staticProp then
+				-- TODO: Do all static props not suffer from angle offsets? Some bones could just
+				-- be named static_prop but may not be compiled with $staticprop
+				fixAngleOffset(entity, b, matrix)
+			end
 			net.WriteMatrix(matrix)
 		else
 			RagdollPoser.Helpers.GetNonPhysicalBonePose(client, b, boneMatrix)

@@ -1003,8 +1003,6 @@ function MGR:ResetSelected(transformType, bone, entity, children)
 	local resetAll = transformType == 4
 
 	local function handleReset(bone, client)
-		-- TODO: Add support for bonemerged entities
-
 		local defaultPose = RagdollPoser.Helpers.GetDefaultPoseTreeFor(client)
 		local matrices = RagdollPoser.Entity:GetMatricesFromClient(client)
 		local entity = RagdollPoser.Entity:GetEntityFromClient(client)
@@ -1068,14 +1066,19 @@ function MGR:ResetSelected(transformType, bone, entity, children)
 
 			saveDescendants(bone)
 
+			local ent = RagdollPoser.Entity:GetEntityFromClient(client)
+			local parent = ent:GetParent()
 			local parentBone = client:GetBoneParent(bone)
-			local parentMatrix
+			local parentMatrix = Matrix()
+			parentMatrix:SetTranslation(entity:GetPos())
+			parentMatrix:SetAngles(entity:GetAngles())
 			if parentBone >= 0 then
 				parentMatrix = matrices[parentBone + 1]
-			else
-				parentMatrix = Matrix()
-				parentMatrix:SetTranslation(entity:GetPos())
-				parentMatrix:SetAngles(entity:GetAngles())
+			elseif IsValid(parent) then
+				parentBone = RagdollPoser.Bonemerge:GetParentBone(entity, parent, bone)
+				if parentBone then
+					parentMatrix = parent:GetBoneMatrix(parentBone)
+				end
 			end
 
 			if parentMatrix then

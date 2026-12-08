@@ -340,8 +340,6 @@ function disc:Transform(directions, deltaProps, transform, accumulations, initia
 		scaleFreeTransform:SetAngles(rotationQuaternion:Angle())
 	end
 
-	-- FIXME: This causes the scale to not be preserved for bonemerged props. not sure why this happens
-	-- unrelated to the drifting from before
 	transform:Set(scaleFreeTransform)
 	transform:SetScale(initialScale)
 

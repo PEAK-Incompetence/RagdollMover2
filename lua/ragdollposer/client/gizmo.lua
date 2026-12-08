@@ -744,6 +744,7 @@ function MGR:Transform()
 	-- TODO: Don't make view switching add to the eye delta
 	local eyeDelta = newPos - self.startPos
 	self.delta = newPoint - self.start
+	local props = self._gizmoProps
 
 	local gizmo = self._directions[self._gizmoIndex]
 	if gizmo then
@@ -758,6 +759,36 @@ function MGR:Transform()
 						matrices[index]:Set(matrix)
 					end
 				end
+			end
+		end
+
+		---The gizmo removes skew since most entities aren't expected to have any.
+		---However, some entities, like Advanced Bonemerge Entities, have skew.
+		---We want the ghosts to properly show these so in case we see them,
+		---Reapply the skew back
+		---@param client ClientEntity
+		---@param entity Entity
+		---@param bone integer
+		local function correctSkew(client, entity, bone)
+			local boneInfo = entity.AdvBone_BoneInfo and entity.AdvBone_BoneInfo[bone]
+			if self._mode ~= self.Mode.Translation and boneInfo and boneInfo.scale then
+				-- Advanced Bonemerge Entities want to scale with the target bone of their parent,
+				-- and that naturally introduces skew. We want to reflect that on the ghost entity,
+				-- so figure out what changed between the unskewed baseline and the new matrix and
+				-- "re-apply" the skew back
+
+				local baseline = self._transformBaseline[client][bone + 1]
+				local unskewedMatrix = Matrix()
+				unskewedMatrix:SetTranslation(baseline:GetTranslation())
+				unskewedMatrix:SetAngles(baseline:GetAngles())
+				if self._mode == self.Mode.Scale then
+					gizmo.SetShearFreeScale(unskewedMatrix, baseline, IDENTITY_MATRIX)
+				else
+					unskewedMatrix:SetScale(baseline:GetScale())
+				end
+				local delta = self._transformed[client][bone] * unskewedMatrix:GetInverse()
+
+				self._transformed[client][bone] = delta * baseline
 			end
 		end
 
@@ -783,7 +814,7 @@ function MGR:Transform()
 					deltaProps = gizmo:ProcessDeltaUI(
 						self.start,
 						newPoint,
-						self._gizmoProps,
+						props,
 						doMirror and self._mirrorAxis or -1,
 						RagdollPoser.UI:GetDelta()
 					)
@@ -791,7 +822,7 @@ function MGR:Transform()
 					deltaProps = gizmo:ProcessDelta(
 						self.start,
 						newPoint,
-						self._gizmoProps,
+						props,
 						doMirror and self._mirrorAxis or -1,
 						eyeDelta
 					)
@@ -804,17 +835,29 @@ function MGR:Transform()
 					self._matrices[client][bone],
 					self._accumulations[client][bone],
 					self._initials[client][bone],
-					self._gizmoProps
+					props
 				)
+
+				correctSkew(client, entity, bone)
 
 				-- Resolve parent bone hierarchies (if I moved an arm, all the child bones of that should move along with it)
 				gizmo:PostTransform(
 					self._transformed[client][bone],
 					self._localMatrices[client][bone],
 					self._parents[client],
-					self._gizmoProps,
+					props,
 					self._transformed[client]
 				)
+
+				-- Add skew back for children bones, since scale gizmo
+				-- tries to correct for that
+				if self._mode == self.Mode.Scale and props.childrenScale then
+					-- Walk through child bones and re-apply new scale, only
+					for _, localMatrixInfo in ipairs(self._localMatrices[client][bone]) do
+						local childBone = localMatrixInfo[1]
+						correctSkew(client, entity, childBone)
+					end
+				end
 
 				local constrainedMatrix = self._constraintMatrices[client][bone]
 				constrainedMatrix:Set(self._matrices[client][bone])

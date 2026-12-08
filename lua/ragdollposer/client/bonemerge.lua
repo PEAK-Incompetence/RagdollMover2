@@ -1,45 +1,6 @@
 ---@class RagdollPoser.Bonemerge
 local MGR = RagdollPoser.Bonemerge or {}
 
--- ---Return a table of bones, where odd number indices is the bonemergeEntity's bone,
--- ---and even indices is the parentEntity's bone that it will follow
--- ---@param bonemergeEntity Entity
--- ---@param parentEntity Entity
--- local function defaultMerge(bonemergeEntity, parentEntity)
--- 	local bones = {}
--- 	RagdollPoser.Entity:ExposeBones(bonemergeEntity)
--- 	RagdollPoser.Entity:ExposeBones(parentEntity)
--- 	for i = 0, bonemergeEntity:GetBoneCount() - 1 do
--- 		local boneName = bonemergeEntity:GetBoneName(i)
--- 		if boneName ~= "__INVALIDBONE__" then
--- 			continue
--- 		end
--- 		local parentBone = parentEntity:LookupBone(boneName)
--- 		if parentBone then
--- 			bones[#bones + 1] = i
--- 			bones[#bones + 1] = parentBone
--- 		end
--- 	end
--- 	if not bones[1] then
--- 		bones = { 0, 0 }
--- 	end
--- 	return bones
--- end
-
--- local function advMerge(bonemergeEntity, parentEntity)
--- 	local boneInfo = bonemergeEntity.AdvBone_BoneInfo
--- 	if not boneInfo then
--- 		return { 0, 0 }
--- 	end
--- 	local bones = {}
-
--- 	for id, info in pairs(boneInfo) do
--- 		bones[#bones + 1] = id
--- 		bones[#bones + 1] = info.parent
--- 	end
--- 	return bones
--- end
-
 --- Store some functions here that allow us to find the bone that we want to attach to
 local bonemergeClasses = {
 	ent_advbonemerge = true,
@@ -124,17 +85,42 @@ end
 local parentRigidMatrix = Matrix()
 local childRigidMatrix = Matrix()
 local relativeRigidMatrix = Matrix()
-local localScale = Vector()
+local advBoneBaseMatrix = Matrix()
+local advBoneChildMatrix = Matrix()
+local advBonePreScaleMatrix = Matrix()
+local advBoneBaselinePreScaleMatrix = Matrix()
+local advBoneModelScale = Vector()
 local rigidForward = Vector()
 local rigidRight = Vector()
 local rigidUp = Vector()
-
-local function scaleAlongAxis(scale, axis)
-	return (scale * axis):Length()
-end
+local advBoneScaleVector = Vector()
+local correctedBoneMatrix = Matrix()
 
 local forward, left, up = Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)
 
+---Get Advanced Bonemerge scale for entities with "scale with target bone" checked
+---@param currentChildScale number
+---@param currentBaseScale number
+---@param baselineChildScale number
+---@param baselineBaseScale number
+---@return number?
+local function getScaleDelta(currentChildScale, currentBaseScale, baselineChildScale, baselineBaseScale)
+	if math.abs(currentBaseScale) < 1e-8 or math.abs(baselineBaseScale) < 1e-8 then
+		return nil
+	end
+
+	local currentScale = currentChildScale / currentBaseScale
+	local baselineScale = baselineChildScale / baselineBaseScale
+	if math.abs(baselineScale) < 1e-8 then
+		return nil
+	end
+
+	return currentScale / baselineScale
+end
+
+---Create a matrix without scale distortions
+---@param output VMatrix
+---@param source VMatrix
 local function setRigidMatrix(output, source)
 	rigidForward:Set(source:GetForward())
 	rigidRight:Set(source:GetRight())
@@ -145,7 +131,7 @@ local function setRigidMatrix(output, source)
 		-- TODO: How bad would this be for animation? Would there be more work involved
 		-- fixing an entity if we scaled this back to normal size?
 		rigidForward:Set(forward)
-		rigidRight:Set(left)
+		rigidRight:Set(-left)
 		rigidUp:Set(up)
 		-- return false
 	end
@@ -162,15 +148,70 @@ local function setRigidMatrix(output, source)
 	return true
 end
 
-local function getIndependentManipulationScale(worldScale, parentScale, relativeAngles)
-	local forwardScale = scaleAlongAxis(parentScale, relativeAngles:Forward())
-	local rightScale = scaleAlongAxis(parentScale, relativeAngles:Right())
-	local upScale = scaleAlongAxis(parentScale, relativeAngles:Up())
+---Correct for skew when sending transform data to the server
+---@param entity Entity
+---@param boneCount integer
+local function applyAdvancedBoneResiduals(entity, boneCount)
+	local residuals = entity.rgp_advbonemerge_residuals
+	if not residuals then
+		return
+	end
 
-	localScale.x = worldScale.x / forwardScale
-	localScale.y = worldScale.y / rightScale
-	localScale.z = worldScale.z / upScale
-	return localScale
+	local vanillaMatrices = entity.rgp_advbonemerge_vanilla_matrices
+		or {}
+	entity.rgp_advbonemerge_vanilla_matrices = vanillaMatrices
+
+	for bone, state in pairs(residuals) do
+		if bone >= 0 and bone < boneCount and entity:GetBoneName(bone) ~= "__INVALIDBONE__" then
+			local vanillaMatrix = entity:GetBoneMatrix(bone)
+			if vanillaMatrix then
+				local savedVanillaMatrix = vanillaMatrices[bone]
+				if not savedVanillaMatrix then
+					savedVanillaMatrix = Matrix()
+					vanillaMatrices[bone] = savedVanillaMatrix
+				end
+				savedVanillaMatrix:Set(vanillaMatrix)
+
+				correctedBoneMatrix:Set(state * vanillaMatrix)
+				entity:SetBoneMatrix(bone, correctedBoneMatrix)
+			end
+		end
+	end
+end
+
+---Store matrix skew. Then when we send data over, we correct for skew
+---to extract the ManipulateBoneScale and ManipulateBoneAngle data
+---@param entity Entity
+---@param bone integer
+---@param residual VMatrix
+local function setAdvancedBoneResidual(entity, bone, residual)
+	local residuals = entity.rgp_advbonemerge_residuals or {}
+	local storedResidual = residuals[bone]
+	if not storedResidual then
+		storedResidual = Matrix()
+		residuals[bone] = storedResidual
+	end
+	storedResidual:Set(residual)
+	entity.rgp_advbonemerge_residuals = residuals
+
+	if not entity.rgp_advbonemerge_callback then
+		entity.rgp_advbonemerge_callback = entity:AddCallback("BuildBonePositions", applyAdvancedBoneResiduals)
+		if not entity.rgp_advbonemerge_callback then
+			RagdollPoser.Log("Cannot apply Advanced Bonemerge residual for ", entity)
+			residuals[bone] = nil
+			return false
+		end
+	end
+
+	entity:InvalidateBoneCache()
+	return true
+end
+
+---@param entity Entity
+---@param bone integer
+local function getAdvancedBoneBaselineMatrix(entity, bone)
+	local vanillaMatrices = entity.rgp_advbonemerge_vanilla_matrices
+	return vanillaMatrices and vanillaMatrices[bone] or entity:GetBoneMatrix(bone)
 end
 
 ---@type table<string, fun(b: Entity, p: Entity, bone: integer): integer?>
@@ -220,12 +261,166 @@ local sendTransformMap = {
 		relativeRigidMatrix:Set(parentRigidMatrix:GetInverseTR() * childRigidMatrix)
 		local relativeAngles = relativeRigidMatrix:GetAngles()
 
+		-- Advanced Bonemerge naturally applies skew when "Scale with target bone" is checked
+		-- so we have to work around this in order to send the correct data
+		local boneInfo = bonemergeEntity.AdvBone_BoneInfo and bonemergeEntity.AdvBone_BoneInfo[bone]
+		local advBoneAngles = bonemergeEntity.AdvBone_Angs and bonemergeEntity.AdvBone_Angs[bone]
+		if boneInfo and not boneInfo.scale then
+			-- Recreate the angle Advanced Bonemerge uses before applying this bone's manipulation.
+			advBoneBaseMatrix:Set(parentMatrix)
+			local modelScale = math.Round(bonemergeEntity:GetModelScale(), 4)
+			advBoneModelScale:SetUnpacked(modelScale, modelScale, modelScale)
+			advBoneBaseMatrix:SetScale(advBoneModelScale)
+
+			local targetScale = parentMatrix:GetScale()
+			local targetScaleDiffersFromModel = math.Round(targetScale.x, 4) ~= modelScale
+				or math.Round(targetScale.y, 4) ~= modelScale
+				or math.Round(targetScale.z, 4) ~= modelScale
+			local parentAngles = parentEntity.AdvBone_Angs and parentEntity.AdvBone_Angs[parentBone]
+			if parentAngles and (not boneInfo.scale or targetScaleDiffersFromModel) then
+				advBoneBaseMatrix:SetAngles(parentAngles)
+			end
+
+			local advBoneBaseInverse = advBoneBaseMatrix:GetInverse()
+			if not advBoneBaseInverse then
+				RagdollPoser.Log(
+					"Cannot build bonemerge pose for ",
+					bonemergeEntity,
+					": Advanced Bonemerge base matrix is singular"
+				)
+				output:Identity()
+				return
+			end
+			relativeMatrix:Set(advBoneBaseInverse * childMatrix)
+
+			relativeRigidMatrix:Set(advBoneBaseMatrix:GetInverseTR() * childRigidMatrix)
+			relativeAngles = relativeRigidMatrix:GetAngles()
+		elseif boneInfo and boneInfo.scale then
+			local baselineChildMatrix = getAdvancedBoneBaselineMatrix(bonemergeEntity, bone)
+			if not baselineChildMatrix then
+				RagdollPoser.Log(
+					"Cannot build bonemerge pose for ",
+					bonemergeEntity,
+					": baseline Advanced Bonemerge child matrix is unavailable"
+				)
+				output:Identity()
+				return
+			end
+
+			advBoneBaseMatrix:Identity()
+			if advBoneAngles then
+				advBoneBaseMatrix:SetAngles(advBoneAngles)
+			else
+				setRigidMatrix(advBoneBaseMatrix, baselineChildMatrix)
+				advBoneBaseMatrix:SetTranslation(vector_origin)
+			end
+
+			local baselineRotationInverse = advBoneBaseMatrix:GetInverse()
+			if not baselineRotationInverse then
+				RagdollPoser.Log(
+					"Cannot build bonemerge pose for ",
+					bonemergeEntity,
+					": baseline Advanced Bonemerge child rotation is singular"
+				)
+				output:Identity()
+				return
+			end
+
+			advBoneChildMatrix:Set(childRigidMatrix)
+			advBoneChildMatrix:SetTranslation(vector_origin)
+			relativeRigidMatrix:Set(baselineRotationInverse * advBoneChildMatrix)
+
+			advBoneChildMatrix:Identity()
+			advBoneChildMatrix:SetAngles(bonemergeEntity:GetManipulateBoneAngles(bone))
+			advBoneChildMatrix:Set(advBoneChildMatrix * relativeRigidMatrix)
+			relativeAngles = advBoneChildMatrix:GetAngles()
+		end
+
 		output:Identity()
 		output:SetTranslation(relativeMatrix:GetTranslation())
 		output:SetAngles(relativeAngles)
-		output:SetScale(
-			getIndependentManipulationScale(childMatrix:GetScale(), parentMatrix:GetScale(), relativeAngles)
-		)
+		if boneInfo and boneInfo.scale then
+			advBonePreScaleMatrix:Set(parentMatrix)
+			advBonePreScaleMatrix:Translate(relativeMatrix:GetTranslation())
+			advBonePreScaleMatrix:Rotate(relativeAngles)
+
+			local baselineParentMatrix = parentEntity:GetBoneMatrix(parentBone)
+			local baselineChildMatrix = getAdvancedBoneBaselineMatrix(bonemergeEntity, bone)
+			if parentEntity.AdvBone_StaticPropMatrix and boneInfo.parent == "static_prop" then
+				baselineParentMatrix = parentEntity.AdvBone_StaticPropMatrix
+			end
+			if not baselineParentMatrix or not baselineChildMatrix then
+				RagdollPoser.Log(
+					"Cannot build bonemerge pose for ",
+					bonemergeEntity,
+					": baseline Advanced Bonemerge matrices are unavailable"
+				)
+				output:Identity()
+				return
+			end
+
+			advBoneBaselinePreScaleMatrix:Set(baselineParentMatrix)
+			advBoneBaselinePreScaleMatrix:Translate(bonemergeEntity:GetManipulateBonePosition(bone))
+			advBoneBaselinePreScaleMatrix:Rotate(bonemergeEntity:GetManipulateBoneAngles(bone))
+
+			local currentChildScale = childMatrix:GetScale()
+			local currentPreScale = advBonePreScaleMatrix:GetScale()
+			local baselineChildScale = baselineChildMatrix:GetScale()
+			local baselinePreScale = advBoneBaselinePreScaleMatrix:GetScale()
+			local baselineManipulateScale = bonemergeEntity:GetManipulateBoneScale(bone)
+			local scaleX = getScaleDelta(
+				currentChildScale.x,
+				currentPreScale.x,
+				baselineChildScale.x,
+				baselinePreScale.x
+			)
+			local scaleY = getScaleDelta(
+				currentChildScale.y,
+				currentPreScale.y,
+				baselineChildScale.y,
+				baselinePreScale.y
+			)
+			local scaleZ = getScaleDelta(
+				currentChildScale.z,
+				currentPreScale.z,
+				baselineChildScale.z,
+				baselinePreScale.z
+			)
+			if not scaleX or not scaleY or not scaleZ then
+				RagdollPoser.Log(
+					"Cannot build bonemerge pose for ",
+					bonemergeEntity,
+					": cannot calculate scale delta from baseline matrices"
+				)
+				output:Identity()
+				return
+			end
+			advBoneScaleVector:SetUnpacked(
+				baselineManipulateScale.x * scaleX,
+				baselineManipulateScale.y * scaleY,
+				baselineManipulateScale.z * scaleZ
+			)
+			output:SetScale(advBoneScaleVector)
+
+			advBonePreScaleMatrix:Set(parentMatrix)
+			advBonePreScaleMatrix:Translate(output:GetTranslation())
+			advBonePreScaleMatrix:Rotate(output:GetAngles())
+			advBonePreScaleMatrix:Scale(output:GetScale())
+			local predictedInverse = advBonePreScaleMatrix:GetInverse()
+			if not predictedInverse then
+				RagdollPoser.Log(
+					"Cannot build bonemerge pose for ",
+					bonemergeEntity,
+					": predicted Advanced Bonemerge matrix is singular"
+				)
+				return
+			end
+
+			advBoneChildMatrix:Set(childMatrix * predictedInverse)
+			setAdvancedBoneResidual(bonemergeEntity, bone, advBoneChildMatrix)
+		else
+			output:SetScale(childMatrix:GetScale())
+		end
 	end,
 	ent_composite = function(bonemergeEntity, parentEntity, bone, parentBone, output)
 		local bmMatrices = RagdollPoser.Entity:GetMatrices(bonemergeEntity)

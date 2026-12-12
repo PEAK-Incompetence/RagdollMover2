@@ -1246,11 +1246,26 @@ end
 local function onLeftClickDown(x, y, tr)
 	RagdollPoser.Input:ResetDelta()
 	-- If we're not accepting drag selections, then don't do anything
-	if RagdollPoser.Selection:GetSelection()[1] and MGR:IsEnabled() and not MGR:IsMoving() and MGR:TestIntersect() then
-		-- Click on gizmo and do stuff
-		MGR:SetMoving(true)
-		MGR:PreTransform()
-		hook.Run("RagdollPoser_Gizmo_PreTransform")
+	if RagdollPoser.Selection:GetSelection()[1] and MGR:IsEnabled() then
+		if not MGR:IsMoving() and MGR:TestIntersect() then
+			-- Click on gizmo and do stuff
+			MGR:SetMoving(true)
+			MGR:PreTransform()
+			hook.Run("RagdollPoser_Gizmo_PreTransform")
+		else
+			-- Select a physics bone
+			local eyeTrace = LocalPlayer():GetEyeTrace()
+			local entity = eyeTrace.Entity
+			if IsValid(entity) then
+				local client = RagdollPoser.Entity:GetClientFromEntity(entity)
+				if not IsValid(client) then return end
+				local phys = eyeTrace.PhysicsBone
+				if phys then
+					local bone = entity:TranslatePhysBoneToBone(phys)
+					RagdollPoser.Selection:SelectOne(bone, client, input.IsShiftDown())
+				end
+			end
+		end
 	end
 end
 local function onLeftClickUp(x, y, tr)
@@ -1447,7 +1462,6 @@ function MGR:DrawHovered()
 		local boneType = bones:GetBoneType(entity, bone)
 		local color = boneTypeToColor[boneType]
 
-		-- TODO: Categorize based on bone type
 		surface.DrawCircle(tx, ty, MAX_BONE_SIZE, color)
 		for _, childBone in ipairs(entity:GetChildBones(bone)) do
 			entity:CopyBoneMatrix(childBone, mat)
@@ -1634,7 +1648,7 @@ function MGR:DrawTraced()
 	local outlineColor = self._themeProps.outlineColor
 	local outlineWidth = self._themeProps.outlineWidth
 	-- Only show entities that aren't selected
-	if IsValid(entity) and RagdollPoser.Filter:Check(entity) and not IsValid(RagdollPoser.Entity:GetClientFromEntity(entity)) then
+	if IsValid(entity) and RagdollPoser.Filter:Check(entity) and not self._hovering then
 		local physBone = eyeTrace.PhysicsBone
 		local bone = entity:TranslatePhysBoneToBone(physBone)
 		bone = bone and bone >= 0 and bone or 0

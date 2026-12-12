@@ -35,12 +35,6 @@ MGR.EntityPhysBoneCount = MGR.EntityPhysBoneCount or {}
 MGR._themeProps = MGR._themeProps or {
 	ghost = Color(217, 217, 217):ToVector()
 }
----@param theme Theme
-local function updateTheme(theme)
-	local gizmoTheme = MGR._themeProps
-	gizmoTheme.ghost = theme.entity.ghost:ToVector()
-end
-hook.Add("RagdollPoser_Themes_Update", "Entity", updateTheme)
 
 local function refreshClientData()
 	MGR.ClientEntities = {}
@@ -111,8 +105,11 @@ local checkerRT = GetRenderTargetEx(
 	IMAGE_FORMAT_RGBA8888
 )
 
+local MOVE_THRESHOLD = 13
+local STILL_THRESHOLD = 1
+
 -- Opacity threshold: 8 out of 16 pixels = 50% opacity (adjust 1..15 as desired)
-local opacityThreshold = 13
+local opacityThreshold = STILL_THRESHOLD
 local function initRT()
 	render.PushRenderTarget(checkerRT)
 	render.OverrideAlphaWriteEnable(true, true)
@@ -132,6 +129,35 @@ local function initRT()
 	render.PopRenderTarget()
 end
 initRT()
+
+---@param theme Theme
+local function updateTheme(theme)
+	local gizmoTheme = MGR._themeProps
+	gizmoTheme.ghost = theme.entity.ghost:ToVector()
+	initRT()
+end
+hook.Add("RagdollPoser_Themes_Update", "Entity", updateTheme)
+
+local function preTransformOpacity()
+	opacityThreshold = MOVE_THRESHOLD
+	initRT()
+end
+hook.Add("RagdollPoser_Gizmo_PreTransform", "Entity_PreTransformOpacity", preTransformOpacity)
+
+local function postTransformOpacity()
+	opacityThreshold = STILL_THRESHOLD
+	initRT()
+end
+hook.Add("RagdollPoser_Gizmo_PostTransform", "Entity_PostTransformOpacity", postTransformOpacity)
+
+local function selectModeOpacity(state)
+	if state then
+		preTransformOpacity()
+	else
+		postTransformOpacity()
+	end
+end
+hook.Add("RagdollPoser_Gizmo_SelectMode", "Entity_SelectModeOpacity", selectModeOpacity)
 
 local checkerMat = CreateMaterial("ghost_bayer4x4_mat", "UnlitGeneric", {
 	["$basetexture"] = checkerRT:GetName(),

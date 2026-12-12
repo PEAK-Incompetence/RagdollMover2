@@ -1250,6 +1250,7 @@ local function onLeftClickDown(x, y, tr)
 		-- Click on gizmo and do stuff
 		MGR:SetMoving(true)
 		MGR:PreTransform()
+		hook.Run("RagdollPoser_Gizmo_PreTransform")
 	end
 end
 local function onLeftClickUp(x, y, tr)
@@ -1261,6 +1262,7 @@ local function onLeftClickUp(x, y, tr)
 		end
 		-- Set moving after PostTransform, so that we update the server entity with ragdollposer_static
 		MGR:SetMoving(false)
+		hook.Run("RagdollPoser_Gizmo_PostTransform")
 	end
 end
 hook.Add("RagdollPoser_Input_LeftClickDown", "Gizmo", onLeftClickDown)
@@ -1595,7 +1597,7 @@ local defaultScaleVector = Vector(1, 1, 1)
 function MGR:DrawScaling(mouseHovered)
 	local targetEntity = NULL
 
-	local sin = 1 + 0.125 * math.sin(1.666 * math.pi * RealTime()) ^ 2
+	local sin = 1.05 + 0.125 * math.sin(1.666 * math.pi * RealTime()) ^ 2
 	scaleVector:SetUnpacked(sin, sin, sin)
 
 	for ent, bone in pairs(hovered) do
@@ -1782,6 +1784,7 @@ local function onKeyPress(actions)
 	if actions[RagdollPoser.Actions.SelectBone] then
 		MGR:SetEnabled(not MGR:IsEnabled())
 		RagdollPoser.Selection:SetEnabled(not MGR:IsEnabled())
+		hook.Run("RagdollPoser_Gizmo_SelectMode", RagdollPoser.Selection:GetEnabled())
 	end
 	if actions[RagdollPoser.Actions.SelectRoot] then
 		local selection = RagdollPoser.Selection:GetSelection()

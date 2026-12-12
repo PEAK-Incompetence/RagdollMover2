@@ -1819,6 +1819,18 @@ end
 hook.Add("RagdollPoser_Gizmo_Hovering", "UpdateServer", updateHover)
 RagdollPoser.Networking.UpdateHovering = RagdollPoser.Networking.DefineSender("UpdateHovering")
 
+local function updateEntity(len, ply)
+	local entities = net.ReadTable(true)
+	for _, e in ipairs(entities) do
+		RagdollPoser.Entity:UpdateRenderBounds(e)
+		RagdollPoser.Entity:UpdateEntity(e)
+	end
+	local selection = RagdollPoser.Selection:GetSelection()
+	MGR:SetTransformFromSelection(selection)
+	hook.Run("RagdollPoser_Gizmo_Transformed")
+end
+RagdollPoser.Networking.DefineReceiver("UpdateEntity", updateEntity)
+
 function MGR:StartRefreshing()
 	self._refreshing = true
 end

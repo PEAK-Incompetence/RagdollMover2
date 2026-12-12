@@ -257,24 +257,41 @@ function MGR.GetAncestor(entity)
 	return entity
 end
 
-if CLIENT then
-	---Gamemode friendly GetTool
-	---@param pl Player
-	---@param mode string?
-	local function getTool(pl, mode)
-		local wep = pl:GetWeapon("gmod_tool")
-		if not IsValid(wep) or not wep.GetToolObject then
-			return nil
-		end
-
-		local tool = wep:GetToolObject(mode)
-		if not tool then
-			return nil
-		end
-
-		return tool
+---Gamemode friendly GetTool
+---@param pl Player
+---@param mode string?
+local function getTool(pl, mode)
+	local wep = pl:GetWeapon("gmod_tool")
+	if not IsValid(wep) or not wep.GetToolObject then
+		return nil
 	end
 
+	local tool = wep:GetToolObject(mode)
+	if not tool then
+		return nil
+	end
+
+	return tool
+end
+
+
+---[SERVER]
+---
+---Check if the player has the RagdollPoser tool equipped
+---
+---@return boolean toolEquipped
+function MGR.ServerEquipped(pl)
+	local weap = pl:GetActiveWeapon()
+	local tool = getTool(pl)
+	---@cast tool TOOL
+	return
+		IsValid(weap)
+		and weap:GetClass() == "gmod_tool"
+		and tool
+		and tool:GetMode() == RagdollPoser.Mode
+end
+
+if CLIENT then
 	---[CLIENT]
 	---
 	---Check if the player has the RagdollPoser tool equipped

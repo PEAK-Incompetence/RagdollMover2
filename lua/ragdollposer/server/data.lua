@@ -84,7 +84,8 @@ end
 local function sendSubPose(len, ply)
 	local entityCount = net.ReadUInt(RagdollPoser.Constants.MAX_EDICT_BITS)
 
-	for _ = 1, entityCount do
+	local undoEntry = RagdollPoser.History:Start(ply)
+	for i = 1, entityCount do
 		local entity = net.ReadEntity()
 		local matrixCount = net.ReadUInt(RagdollPoser.Constants.MAX_BONE_BITS)
 		---@type VMatrix[]
@@ -100,14 +101,30 @@ local function sendSubPose(len, ply)
 		if IsValid(entity) then
 			entity:SetNWBool("rgp_firstSpawned", false)
 			local class = entity:GetClass()
+			-- PhysUndo only supports one entity, so rather than making this
+			-- create entries for every entity the player selected, only
+			-- make it create entries for the most recent entity
+			if physundo and i == entityCount then
+				physundo.Create(entity, ply)
+			end
+			RagdollPoser.History:AddEntry(entity, undoEntry)
 			RagdollPoser.ServerTransformer:DoTransform(class, entity, bones, boneSet, matrices)
 		end
 	end
+	RagdollPoser.History:EndUndo(ply, undoEntry, RagdollPoser.History.EntryType.InternalPose, true)
 
 	RagdollPoser.Networking.SendSubPoseResponse()
 	net.Send(ply)
 end
 RagdollPoser.Networking.DefineReceiver("SendSubPose", sendSubPose)
+
+RagdollPoser.Networking.Notify = RagdollPoser.Networking.DefineSender("Notify")
+
+function MGR:Notify(ply, notifyType)
+	RagdollPoser.Networking.Notify()
+	net.WriteUInt(notifyType, RagdollPoser.Constants.NOTIFY_BITS)
+	net.Send(ply)
+end
 
 ---@param ent Entity
 ---@param physBone integer
@@ -198,6 +215,15 @@ local function readConstraints()
 	return constraints
 end
 
+RagdollPoser.Networking.UpdateEntity = RagdollPoser.Networking.DefineSender("UpdateEntity")
+---@param ply Player
+---@param entities Entity[]
+function MGR:UpdateEntity(ply, entities)
+	RagdollPoser.Networking.UpdateEntity()
+	net.WriteTable(entities, true)
+	net.Send(ply)
+end
+
 local function updateConstraints(len, ply)
 	local data = MGR.Players[ply]
 	local playerConstraints = data.Constraints or {}
@@ -281,6 +307,7 @@ end)
 
 hook.Add("PlayerDisconnected", "RagdollPoser_RemovePlayerData", function(pl)
 	MGR.Players[pl] = nil
+	RagdollPoser.History:Clear(pl)
 end)
 
 ---@param ply Player

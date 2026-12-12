@@ -77,7 +77,7 @@ function TOOL:LeftClick(tr)
 	end
 
 	if not self:GetClientBool("selection") then
-		pl:SendLua('notification.AddLegacy(language.GetPhrase("#tool.ragdollposer.selection.failed"), NOTIFY_ERROR, 3)')
+		RagdollPoser.Data:Notify(pl, RagdollPoser.Notifications.SelectionFailed)
 		return false
 	end
 
@@ -119,6 +119,16 @@ end
 ---@param tr TraceResult
 function TOOL:RightClick(tr) end
 
+function TOOL:Holster()
+	if SERVER then
+		local pl = self:GetOwner()
+		local data = RagdollPoser.Data.Players[pl]
+		if data then
+			RagdollPoser.History:Holster(pl, data)
+		end
+	end
+end
+
 function TOOL:Deploy()
 	if SERVER then
 		local pl = self:GetOwner()
@@ -132,6 +142,7 @@ function TOOL:Deploy()
 				RagdollPoser.Data:RefreshEntities(pl, entity, bone, entities, constraints)
 				RagdollPoser.Data:Update(pl, entity, bone, entities, constrainedEntities)
 			end
+			RagdollPoser.History:Deploy(pl, data)
 		end
 	end
 end

@@ -344,7 +344,7 @@ function MGR:ClearEntityFromHistory(ply, entity)
                 end
             end
 
-            if #entry == 0 then
+            if #entry.entries == 0 then
                 table.remove(store, entryIndex)
             end
         end

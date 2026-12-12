@@ -1642,6 +1642,8 @@ function MGR:ResetHoverScale()
 end
 
 function MGR:DrawTraced()
+	if not self:IsEnabled() then return end
+
 	local eyeTrace = LocalPlayer():GetEyeTrace()
 	local entity = eyeTrace.Entity
 	local physColor = self._themeProps.boneTypeToColor[0]

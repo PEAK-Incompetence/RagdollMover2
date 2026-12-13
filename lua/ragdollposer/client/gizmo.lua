@@ -1253,7 +1253,7 @@ local function onLeftClickDown(x, y, tr)
 			MGR:SetMoving(true)
 			MGR:PreTransform()
 			hook.Run("RagdollPoser_Gizmo_PreTransform")
-		else
+		elseif RagdollPoser.UI:IsHoveringWorld() then
 			-- Select a physics bone
 			local eyeTrace = LocalPlayer():GetEyeTrace()
 			local entity = eyeTrace.Entity
@@ -1651,7 +1651,7 @@ function MGR:DrawTraced()
 	local outlineColor = self._themeProps.outlineColor
 	local outlineWidth = self._themeProps.outlineWidth
 	-- Only show entities that aren't selected
-	if IsValid(entity) and RagdollPoser.Filter:Check(entity) and not self._hovering then
+	if IsValid(entity) and RagdollPoser.Filter:Check(entity) and RagdollPoser.UI:IsHoveringWorld() and not self._hovering then
 		local physBone = eyeTrace.PhysicsBone
 		local bone = entity:TranslatePhysBoneToBone(physBone)
 		bone = bone and bone >= 0 and bone or 0

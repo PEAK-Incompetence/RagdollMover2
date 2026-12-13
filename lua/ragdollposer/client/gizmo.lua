@@ -308,8 +308,9 @@ function MGR:OnModeChanged(mode)
 	self:UpdateOrientation()
 end
 
-function MGR:CycleMode()
-	self._mode = (self._mode + 1) % numModes
+function MGR:CycleMode(modulo)
+	modulo = modulo or numModes
+	self._mode = (self._mode + 1) % modulo
 	return self._mode
 end
 
@@ -1783,6 +1784,7 @@ hook.Add("RagdollPoser_Entity_PostRefresh", "Gizmo", function()
 	-- end)
 end)
 
+local previousMode = 0
 local function onKeyPress(actions)
 	if actions[RagdollPoser.Actions.DoPrecision] then
 		MGR._gizmoProps.precision = true
@@ -1795,7 +1797,22 @@ local function onKeyPress(actions)
 		return
 	end
 	if actions[RagdollPoser.Actions.CycleGizmo] then
-		MGR:OnModeChanged(MGR:CycleMode())
+		if actions[RagdollPoser.Actions.CycleGizmoScale] then
+			previousMode = MGR:CycleMode()
+		else
+			previousMode = MGR:CycleMode(2)
+		end
+		MGR:OnModeChanged(previousMode)
+	end
+	if actions[RagdollPoser.Actions.CycleGizmoScale] then
+		if not actions[RagdollPoser.Actions.CycleGizmo] then
+			if previousMode == MGR.Mode.Scale then
+				previousMode = MGR._mode
+			else
+				previousMode = MGR.Mode.Scale
+			end
+			MGR:OnModeChanged(previousMode)
+		end
 	end
 	if actions[RagdollPoser.Actions.SelectBone] then
 		MGR:SetEnabled(not MGR:IsEnabled())

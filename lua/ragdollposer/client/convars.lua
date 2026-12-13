@@ -50,9 +50,15 @@ registerInputConVar(
 )
 registerInputConVar(
 	"ragdollposer_precision_key",
-	"Input for attaching an object to the nearest surface with the omnipos gizmo",
+	"Input which halves object transform for more precision",
 	KEY_LCONTROL,
 	RagdollPoser.Actions.DoPrecision
+)
+registerInputConVar(
+	"ragdollposer_cycle_scale_key",
+	"Input for attaching an object to the nearest surface with the omnipos gizmo",
+	KEY_E,
+	RagdollPoser.Actions.CycleGizmoScale
 )
 
 local function refreshKeys()

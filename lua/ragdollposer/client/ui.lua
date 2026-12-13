@@ -1321,20 +1321,24 @@ function MGR:BuildCPanel(cpanel)
 	local scaleSlider = gizmoCategory:NumSlider("#tool.ragdollposer.scale", "ragdollposer_scale", 0.1, 50, 2)
 	local widthSlider = gizmoCategory:NumSlider("#tool.ragdollposer.width", "ragdollposer_width", 0.1, 1, 2)
 
-	local cycleAndSurface = keyBinder(gizmoCategory, {
+	local cycle = keyBinder(gizmoCategory, {
 		label = "#tool.ragdollposer.cycle",
 		cvar = "ragdollposer_cycle_key",
 		action = RagdollPoser.Actions.CycleGizmo,
 	}, {
-		label = "#tool.ragdollposer.surface",
-		cvar = "ragdollposer_surface_key",
-		action = RagdollPoser.Actions.AttachSurface,
+		label = "#tool.ragdollposer.cycle.scale",
+		cvar = "ragdollposer_cycle_scale_key",
+		action = RagdollPoser.Actions.CycleGizmoScale,
 	})
 
-	local precise = keyBinder(gizmoCategory, {
+	local preciseAndSurface = keyBinder(gizmoCategory, {
 		label = "#tool.ragdollposer.precise",
 		cvar = "ragdollposer_precision_key",
 		action = RagdollPoser.Actions.DoPrecision,
+	}, {
+		label = "#tool.ragdollposer.surface",
+		cvar = "ragdollposer_surface_key",
+		action = RagdollPoser.Actions.AttachSurface,
 	})
 
 	local gizmoOffsets =

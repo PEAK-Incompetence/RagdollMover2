@@ -98,24 +98,39 @@ local correctedBoneMatrix = Matrix()
 
 local forward, left, up = Vector(1, 0, 0), Vector(0, 1, 0), Vector(0, 0, 1)
 
----Get Advanced Bonemerge scale for entities with "scale with target bone" checked
+---Get the Advanced Bonemerge bone scale for entities with "scale with target bone" checked
 ---@param currentChildScale number
 ---@param currentBaseScale number
 ---@param baselineChildScale number
 ---@param baselineBaseScale number
+---@param baselineManipulateScale number
 ---@return number?
-local function getScaleDelta(currentChildScale, currentBaseScale, baselineChildScale, baselineBaseScale)
+local function getAdvancedBoneScale(
+	currentChildScale,
+	currentBaseScale,
+	baselineChildScale,
+	baselineBaseScale,
+	baselineManipulateScale
+)
 	if math.abs(currentBaseScale) < 1e-8 or math.abs(baselineBaseScale) < 1e-8 then
 		return nil
 	end
 
 	local currentScale = currentChildScale / currentBaseScale
 	local baselineScale = baselineChildScale / baselineBaseScale
+	-- Handling cases when we have intentional zero scale
+	-- If baselineChildScale is zeroed out
 	if math.abs(baselineScale) < 1e-8 then
-		return nil
+		-- Check if our current scale is also zeroed out (currentChildScale is zero)
+		if math.abs(currentScale) < 1e-8 then
+			-- Go back to our original manipulate bone scale
+			return baselineManipulateScale
+		end
+
+		return currentScale
 	end
 
-	return currentScale / baselineScale
+	return baselineManipulateScale * currentScale / baselineScale
 end
 
 ---Create a matrix without scale distortions
@@ -387,44 +402,53 @@ local sendTransformMap = {
 			local baselineChildScale = baselineChildMatrix:GetScale()
 			local baselinePreScale = advBoneBaselinePreScaleMatrix:GetScale()
 			local baselineManipulateScale = bonemergeEntity:GetManipulateBoneScale(bone)
-			local scaleX = getScaleDelta(
+			local scaleX = getAdvancedBoneScale(
 				currentChildScale.x,
 				currentPreScale.x,
 				baselineChildScale.x,
-				baselinePreScale.x
+				baselinePreScale.x,
+				baselineManipulateScale.x
 			)
-			local scaleY = getScaleDelta(
+			local scaleY = getAdvancedBoneScale(
 				currentChildScale.y,
 				currentPreScale.y,
 				baselineChildScale.y,
-				baselinePreScale.y
+				baselinePreScale.y,
+				baselineManipulateScale.y
 			)
-			local scaleZ = getScaleDelta(
+			local scaleZ = getAdvancedBoneScale(
 				currentChildScale.z,
 				currentPreScale.z,
 				baselineChildScale.z,
-				baselinePreScale.z
+				baselinePreScale.z,
+				baselineManipulateScale.z
 			)
 			if not scaleX or not scaleY or not scaleZ then
 				RagdollPoser.Log(
 					"Cannot build bonemerge pose for ",
 					bonemergeEntity,
-					": cannot calculate scale delta from baseline matrices"
+					": cannot calculate bone scale from baseline matrices"
 				)
 				output:Identity()
 				return
 			end
-			advBoneScaleVector:SetUnpacked(
-				baselineManipulateScale.x * scaleX,
-				baselineManipulateScale.y * scaleY,
-				baselineManipulateScale.z * scaleZ
-			)
+			advBoneScaleVector:SetUnpacked(scaleX, scaleY, scaleZ)
 			output:SetScale(advBoneScaleVector)
 
 			advBonePreScaleMatrix:Set(parentMatrix)
 			advBonePreScaleMatrix:Translate(output:GetTranslation())
 			advBonePreScaleMatrix:Rotate(output:GetAngles())
 			advBonePreScaleMatrix:Scale(output:GetScale())
+			local outputScale = output:GetScale()
+			if
+				math.abs(outputScale.x) < 1e-8
+				or math.abs(outputScale.y) < 1e-8
+				or math.abs(outputScale.z) < 1e-8
+			then
+				-- Zero scale is valid, but the predicted matrix cannot be inverted for residual correction.
+				return
+			end
+
 			local predictedInverse = advBonePreScaleMatrix:GetInverse()
 			if not predictedInverse then
 				RagdollPoser.Log(

@@ -30,6 +30,22 @@ local mirrorPatterns = {
 	".R.", -- ValveBiped
 }
 
+function MGR:GetMirroredBone(entity, boneName)
+	for j = 1, #mirrorPatterns - 1, 2 do
+		for k = 0, 1 do
+			local sideA, sideB = mirrorPatterns[j + k], mirrorPatterns[j + 1 - k]
+			local mirror = string.gsub(boneName, sideA, sideB)
+			local mirrorBone
+			if mirror ~= boneName then
+				mirrorBone = entity:LookupBone(mirror)
+			end
+			if mirrorBone then
+				return mirrorBone
+			end
+		end
+	end
+end
+
 ---@param selection table
 ---@return table mirroredSelection
 ---@return {[Entity]: {[integer]: integer}} mirroredSet

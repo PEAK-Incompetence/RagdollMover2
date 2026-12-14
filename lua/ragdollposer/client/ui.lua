@@ -815,6 +815,9 @@ end
 
 RagdollPoser.Networking.BoneFreeze = RagdollPoser.Networking.DefineSender("BoneFreeze")
 
+---@type table<Entity, VMatrix[]>
+local poseBuffer = {}
+
 --- Show options for manipulating bones
 --- @param client ClientEntity
 --- @param bone integer?
@@ -861,7 +864,32 @@ function MGR:BoneMenu(client, bone, keepOpen, parentMenu)
 		end)
 	end
 	menu:AddSpacer()
-	menu:AddOption("#tool.ragdollposer.bone.copy", function()
+	-- Copy selected bone's pose
+	local copyPose = menu:AddSubMenu("#tool.ragdollposer.bone.copy.pose", function()
+		poseBuffer = RagdollPoser.Bones:GetPose(client, bone, false)
+	end)
+	-- Copy selected bone and descendant's pose
+	menu:AddOption("#tool.ragdollposer.bone.copy.pose.selected", function()
+		poseBuffer = RagdollPoser.Bones:GetSelectedPose(RagdollPoser.Selection:GetSelection())
+	end)
+	-- Copy pose starting from the selected bone down the chain
+	copyPose:AddOption("#tool.ragdollposer.bone.children", function()
+		poseBuffer = RagdollPoser.Bones:GetPose(client, bone, true)
+	end)
+
+	-- Paste whatever is in the pose buffer
+	local pastePose = menu:AddOption("#tool.ragdollposer.bone.paste.pose", function()
+		RagdollPoser.Bones:ApplyPose(RagdollPoser.Selection:GetSelection(), poseBuffer, false)
+	end)
+	local pastePoseMirrored = menu:AddOption("#tool.ragdollposer.bone.paste.pose.mirror", function()
+		RagdollPoser.Bones:ApplyPose(RagdollPoser.Selection:GetSelection(), poseBuffer, true)
+	end)
+	pastePose:SetEnabled(next(poseBuffer) ~= nil)
+	pastePoseMirrored:SetEnabled(next(poseBuffer) ~= nil)
+
+
+	menu:AddSpacer()
+	menu:AddOption("#tool.ragdollposer.bone.copy.name", function()
 		RagdollPoser.Entity:ExposeBones(client)
 		SetClipboardText(client:GetBoneName(bone))
 	end)

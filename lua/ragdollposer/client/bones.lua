@@ -125,6 +125,9 @@ local function getDefaultBoneMatrix(rootMatrix, defaultBonePose)
 	return defaultMatrix
 end
 
+---@param rootMatrix VMatrix
+---@param mirrorAxis integer 1-based mirror axis
+---@return VMatrix?
 local function getReflectionMatrix(rootMatrix, mirrorAxis)
 	local scale = Vector(1, 1, 1)
 	if mirrorAxis == 1 then
@@ -145,6 +148,8 @@ local function getReflectionMatrix(rootMatrix, mirrorAxis)
 
 	return rootTransform * localReflection * rootInverse
 end
+
+MGR.GetReflectionMatrix = getReflectionMatrix
 
 local function mirrorPoseDelta(sourceMatrix, sourceDefaultMatrix, targetDefaultMatrix, reflectionMatrix)
 	local sourceDefaultInverse = sourceDefaultMatrix:GetInverse()

@@ -122,6 +122,8 @@ local MGR = {
 	_gizmoIndex = 0,
 	---@type Vector[]
 	_intersections = {},
+	---@type {[ClientEntity]: VMatrix}
+	_mirrorReflectionMatrices = {},
 
 	---All the matrices that we are interested in. We start at the selected bone as our matrix,
 	---and then we go down the bone hierarchy and get all matrices to transform.
@@ -520,6 +522,7 @@ function MGR:PreTransform()
 	self._movingInitials = {}
 	self._parents = {}
 	self._accumulations = {}
+	self._mirrorReflectionMatrices = {}
 	-- TODO: Track pivots for each bone, if I wanted to add the ability to rotate all bones by their individual axis
 	self._pivots = {}
 
@@ -691,6 +694,12 @@ function MGR:PreTransform()
 		for entity, rootMatrix in pairs(rootBones) do
 			local pivot = self._pivots[entity]
 			self._mirrorPivots[entity] = self._mirrorPivots[entity] or {}
+			local reflectionMatrix = RagdollPoser.Bones.GetReflectionMatrix(rootMatrix, self._mirrorAxis + 1)
+			if not reflectionMatrix then
+				RagdollPoser.Log("Cannot mirror transforms: singular root matrix for ", entity)
+				continue
+			end
+			self._mirrorReflectionMatrices[entity] = reflectionMatrix
 			for i, p in ipairs(pivot) do
 				local localDirection = rootMatrix:GetInverse() * p
 				localDirection[self._mirrorAxis + 1] = -localDirection[self._mirrorAxis + 1]
@@ -733,6 +742,299 @@ function MGR:PreTransform()
 	self._transformOk = true
 end
 
+---The gizmo removes skew since most entities aren't expected to have any.
+---However, some entities, like Advanced Bonemerge Entities, have skew.
+---We want the ghosts to properly show these so in case we see them,
+---Reapply the skew back
+---@param gizmoParent RagdollPoser.Gizmo
+---@param gizmo GizmoBase
+---@param client ClientEntity
+---@param entity Entity
+---@param bone integer
+local function correctSkew(gizmoParent, gizmo, client, entity, bone)
+	local boneInfo = entity.AdvBone_BoneInfo and entity.AdvBone_BoneInfo[bone]
+	if gizmoParent._mode ~= gizmoParent.Mode.Translation and boneInfo and boneInfo.scale then
+		-- Advanced Bonemerge Entities want to scale with the target bone of their parent,
+		-- and that naturally introduces skew. We want to reflect that on the ghost entity,
+		-- so figure out what changed between the unskewed baseline and the new matrix and
+		-- "re-apply" the skew back
+
+		local baseline = gizmoParent._transformBaseline[client][bone + 1]
+		local unskewedMatrix = Matrix()
+		unskewedMatrix:SetTranslation(baseline:GetTranslation())
+		unskewedMatrix:SetAngles(baseline:GetAngles())
+		if gizmoParent._mode == gizmoParent.Mode.Scale then
+			gizmo.SetShearFreeScale(unskewedMatrix, baseline, IDENTITY_MATRIX)
+		else
+			unskewedMatrix:SetScale(baseline:GetScale())
+		end
+		local delta = gizmoParent._transformed[client][bone] * unskewedMatrix:GetInverse()
+
+		gizmoParent._transformed[client][bone] = delta * baseline
+	end
+end
+
+---@type table<GizmoMode, fun(gizmoParent: RagdollPoser.Gizmo, client: ClientEntity, entity: Entity, bone: integer, newState: Vector|Angle, targetMatrix: VMatrix)>
+local transformUIFuncs = {
+	[MGR.Mode.Translation] = function(gizmoParent, client, entity, bone, newState, targetMatrix)
+		---@cast newState Vector
+
+		local oldTranslation = targetMatrix:GetTranslation()
+		-- Check for nans. If they exist, then use the original matrix
+		local x = newState.x == newState.x and newState.x or oldTranslation.x
+		local y = newState.y == newState.y and newState.y or oldTranslation.y
+		local z = newState.z == newState.z and newState.z or oldTranslation.z
+		newState:SetUnpacked(x, y, z)
+
+		targetMatrix:SetTranslation(newState)
+		local gizmo = gizmos.omni()
+		correctSkew(gizmoParent, gizmo, client, entity, bone)
+		gizmo:PostTransform(
+			targetMatrix,
+			gizmoParent._localMatrices[client][bone],
+			gizmoParent._parents[client],
+			gizmoParent._gizmoProps,
+			gizmoParent._transformed[client]
+		)
+	end,
+	[MGR.Mode.Rotation] = function(gizmoParent, client, entity, bone, newState, targetMatrix)
+		---@cast newState Angle
+
+		local oldAngles = targetMatrix:GetAngles()
+		-- Check for nans. If they exist, then use the original matrix
+		local x = newState.x == newState.x and newState.x or oldAngles.x
+		local y = newState.y == newState.y and newState.y or oldAngles.y
+		local z = newState.z == newState.z and newState.z or oldAngles.z
+		newState:SetUnpacked(x, y, z)
+
+		targetMatrix:SetAngles(newState)
+		local gizmo = gizmos.ball()
+		correctSkew(gizmoParent, gizmo, client, entity, bone)
+		gizmo:PostTransform(
+			targetMatrix,
+			gizmoParent._localMatrices[client][bone],
+			gizmoParent._parents[client],
+			gizmoParent._gizmoProps,
+			gizmoParent._transformed[client]
+		)
+	end,
+	[MGR.Mode.Scale] = function(gizmoParent, client, entity, bone, newState, targetMatrix)
+		---@cast newState Vector
+
+		local oldScale = targetMatrix:GetScale()
+		-- Check for nans. If they exist, then use the original matrix
+		local x = newState.x == newState.x and newState.x or oldScale.x
+		local y = newState.y == newState.y and newState.y or oldScale.y
+		local z = newState.z == newState.z and newState.z or oldScale.z
+		newState:SetUnpacked(x, y, z)
+
+		targetMatrix:SetScale(newState)
+		local gizmo = gizmos.scale()
+		correctSkew(gizmoParent, gizmo, client, entity, bone)
+		gizmo:PostTransform(
+			targetMatrix,
+			gizmoParent._localMatrices[client][bone],
+			gizmoParent._parents[client],
+			gizmoParent._gizmoProps,
+			gizmoParent._transformed[client]
+		)
+	end,
+}
+
+---@param mode GizmoMode
+---@param newState Vector|Angle
+---@param initialMatrix VMatrix
+---@return Vector|Angle
+local function getTransformUIState(mode, newState, initialMatrix)
+	local oldValue
+	if mode == MGR.Mode.Translation then
+		oldValue = initialMatrix:GetTranslation()
+	elseif mode == MGR.Mode.Rotation then
+		oldValue = initialMatrix:GetAngles()
+	else
+		oldValue = initialMatrix:GetScale()
+	end
+
+	local x = newState.x == newState.x and newState.x or oldValue.x
+	local y = newState.y == newState.y and newState.y or oldValue.y
+	local z = newState.z == newState.z and newState.z or oldValue.z
+	if mode == MGR.Mode.Rotation then
+		return Angle(x, y, z)
+	end
+	return Vector(x, y, z)
+end
+
+---@param mode GizmoMode
+---@param sourceInitial VMatrix
+---@param targetInitial VMatrix
+---@param sourceState Vector|Angle
+---@param reflectionMatrix VMatrix
+---@return Vector|Angle
+local function getMirroredTransformUIState(mode, sourceInitial, targetInitial, sourceState, reflectionMatrix)
+	if mode == MGR.Mode.Translation then
+		local sourceDelta = sourceState - sourceInitial:GetTranslation()
+		return targetInitial:GetTranslation() + reflectionMatrix * sourceDelta
+	elseif mode == MGR.Mode.Rotation then
+		local sourceInitialRotation = Matrix()
+		sourceInitialRotation:SetAngles(sourceInitial:GetAngles())
+		local sourceInitialInverse = sourceInitialRotation:GetInverse()
+		if not sourceInitialInverse then
+			return targetInitial:GetAngles()
+		end
+
+		local sourceRotation = Matrix()
+		sourceRotation:SetAngles(sourceState)
+		local rotationDelta = sourceRotation * sourceInitialInverse
+		local mirroredDelta = reflectionMatrix * rotationDelta * reflectionMatrix
+		local targetRotation = Matrix()
+		targetRotation:SetAngles(targetInitial:GetAngles())
+		local mirroredRotation = mirroredDelta * targetRotation
+		return mirroredRotation:GetAngles()
+	end
+
+	local sourceScale = sourceInitial:GetScale()
+	local targetScale = targetInitial:GetScale()
+	local function mirrorScaleComponent(sourceStart, targetStart, sourceEnd)
+		if math.abs(sourceStart) < 1e-8 then
+			-- A zero starting scale has no multiplicative change to transfer.
+			return math.abs(sourceEnd) < 1e-8 and targetStart or sourceEnd
+		end
+		return targetStart * sourceEnd / sourceStart
+	end
+
+	return Vector(
+		mirrorScaleComponent(sourceScale.x, targetScale.x, sourceState.x),
+		mirrorScaleComponent(sourceScale.y, targetScale.y, sourceState.y),
+		mirrorScaleComponent(sourceScale.z, targetScale.z, sourceState.z)
+	)
+end
+
+---Transform the selected bones with the transform entry
+---@param mode GizmoMode
+---@param newState Vector|Angle
+function MGR:TransformUI(mode, newState)
+	if not self._transformOk then
+		return
+	end
+	local selection = RagdollPoser.Selection:GetSelection()
+	local mirroredSelection = self._mirroredSelection or {}
+
+	self._transformed = {}
+	for client, baseline in pairs(self._transformBaseline) do
+		local matrices = RagdollPoser.Entity:GetMatricesFromClient(client)
+		if matrices then
+			for index, matrix in pairs(baseline) do
+				if matrices[index] then
+					matrices[index]:Set(matrix)
+				end
+			end
+		end
+	end
+
+	local function transformSelected(selectionToTransform, doMirror)
+		for i = 1, #selectionToTransform - 1, 2 do
+			local bone, client = selectionToTransform[i], selectionToTransform[i + 1]
+			---@cast bone integer
+			---@cast client ClientEntity
+			local entity = RagdollPoser.Entity:GetEntityFromClient(client)
+			RagdollPoser.Entity:ExposeBones(client)
+			RagdollPoser.Entity:ExposeBones(entity)
+
+			local initialMatrix = self._matrices[client][bone]
+			local state
+			if doMirror then
+				local mirrorBoneName = client:GetBoneName(bone)
+				local sourceBone = mirrorBoneName and RagdollPoser.Mirror:GetMirroredBone(client, mirrorBoneName)
+				local sourceInitial = sourceBone and self._matrices[client][sourceBone]
+				local reflectionMatrix = self._mirrorReflectionMatrices[client]
+				if not sourceInitial or not reflectionMatrix then
+					continue
+				end
+				local sourceState = getTransformUIState(mode, newState, sourceInitial)
+				state = getMirroredTransformUIState(
+					mode,
+					sourceInitial,
+					initialMatrix,
+					sourceState,
+					reflectionMatrix
+				)
+			else
+				state = getTransformUIState(mode, newState, initialMatrix)
+			end
+
+			local constrainedMatrix = self._constraintMatrices[client][bone]
+			constrainedMatrix:Set(self._matrices[client][bone])
+
+			local matrices = RagdollPoser.Entity:GetMatricesFromClient(client)
+			local targetMatrix = matrices and matrices[bone + 1]
+			if targetMatrix then
+				targetMatrix:Set(initialMatrix)
+				self._transformed[client] = self._transformed[client] or {}
+				self._transformed[client][bone] = targetMatrix
+				transformUIFuncs[mode](self, client, entity, bone, state, targetMatrix)
+
+				RagdollPoser.Constraints:Evaluate(
+					entity,
+					bone,
+					constrainedMatrix,
+					self._localMatrices[client][bone],
+					self._parents[client],
+					self._transformed[client]
+				)
+				RagdollPoser.Constraints:PostEvaluate(
+					entity,
+					bone,
+					self._localMatrices[client][bone],
+					self._parents[client],
+					self._transformed[client]
+				)
+
+				if matrices then
+					for _, b in ipairs(self._transformedBones[client]) do
+						local targetMatrix = matrices[b + 1]
+						if targetMatrix and self._transformed[client][b] then
+							targetMatrix:Set(self._transformed[client][b])
+						end
+					end
+				end
+			end
+		end
+	end
+
+	transformSelected(selection, false)
+	if mirroredSelection[1] then
+		transformSelected(mirroredSelection, true)
+	end
+
+	self:TransformPoseConstraints()
+end
+
+function MGR:TransformPoseConstraints()
+	for client, transformedBones in pairs(self._transformedBones) do
+		local entity = RagdollPoser.Entity:GetEntityFromClient(client)
+		if not IsValid(entity) or not self._transformed[client] then
+			continue
+		end
+
+		local outputClient = RagdollPoser.Entity:GetClientFromEntity(entity)
+		if not IsValid(outputClient) then
+			continue
+		end
+		RagdollPoser.Entity:ExposeBones(outputClient)
+		RagdollPoser.Entity:ExposeBones(entity)
+		local matrices = RagdollPoser.Entity:GetMatricesFromClient(outputClient)
+		if matrices then
+			local poseContext = self._poseContext
+			poseContext.transformedBones = transformedBones
+			poseContext.transforms = matrices
+			poseContext.transformedByClient = self._transformed
+			poseContext.selectedBoneMatrices = self._matrices[client]
+			poseContext.forceCurrentGoal = false
+			RagdollPoser.Constraints:EvaluatePose(entity, poseContext)
+		end
+	end
+end
+
 ---Transform the selected bones of the selected entities, after triggering a move operation
 function MGR:Transform()
 	if not self._transformOk then
@@ -760,36 +1062,6 @@ function MGR:Transform()
 						matrices[index]:Set(matrix)
 					end
 				end
-			end
-		end
-
-		---The gizmo removes skew since most entities aren't expected to have any.
-		---However, some entities, like Advanced Bonemerge Entities, have skew.
-		---We want the ghosts to properly show these so in case we see them,
-		---Reapply the skew back
-		---@param client ClientEntity
-		---@param entity Entity
-		---@param bone integer
-		local function correctSkew(client, entity, bone)
-			local boneInfo = entity.AdvBone_BoneInfo and entity.AdvBone_BoneInfo[bone]
-			if self._mode ~= self.Mode.Translation and boneInfo and boneInfo.scale then
-				-- Advanced Bonemerge Entities want to scale with the target bone of their parent,
-				-- and that naturally introduces skew. We want to reflect that on the ghost entity,
-				-- so figure out what changed between the unskewed baseline and the new matrix and
-				-- "re-apply" the skew back
-
-				local baseline = self._transformBaseline[client][bone + 1]
-				local unskewedMatrix = Matrix()
-				unskewedMatrix:SetTranslation(baseline:GetTranslation())
-				unskewedMatrix:SetAngles(baseline:GetAngles())
-				if self._mode == self.Mode.Scale then
-					gizmo.SetShearFreeScale(unskewedMatrix, baseline, IDENTITY_MATRIX)
-				else
-					unskewedMatrix:SetScale(baseline:GetScale())
-				end
-				local delta = self._transformed[client][bone] * unskewedMatrix:GetInverse()
-
-				self._transformed[client][bone] = delta * baseline
 			end
 		end
 
@@ -839,7 +1111,7 @@ function MGR:Transform()
 					props
 				)
 
-				correctSkew(client, entity, bone)
+				correctSkew(self, gizmo, client, entity, bone)
 
 				-- Resolve parent bone hierarchies (if I moved an arm, all the child bones of that should move along with it)
 				gizmo:PostTransform(
@@ -856,7 +1128,7 @@ function MGR:Transform()
 					-- Walk through child bones and re-apply new scale, only
 					for _, localMatrixInfo in ipairs(self._localMatrices[client][bone]) do
 						local childBone = localMatrixInfo[1]
-						correctSkew(client, entity, childBone)
+						correctSkew(self, gizmo, client, entity, childBone)
 					end
 				end
 
@@ -897,29 +1169,7 @@ function MGR:Transform()
 			transformSelected(self._mirroredSelection, self._mirrorPivots, true)
 		end
 
-		for client, transformedBones in pairs(self._transformedBones) do
-			local entity = RagdollPoser.Entity:GetEntityFromClient(client)
-			if not IsValid(entity) or not self._transformed[client] then
-				continue
-			end
-
-			local outputClient = RagdollPoser.Entity:GetClientFromEntity(entity)
-			if not IsValid(outputClient) then
-				continue
-			end
-			RagdollPoser.Entity:ExposeBones(outputClient)
-			RagdollPoser.Entity:ExposeBones(entity)
-			local matrices = RagdollPoser.Entity:GetMatricesFromClient(outputClient)
-			if matrices then
-				local poseContext = self._poseContext
-				poseContext.transformedBones = transformedBones
-				poseContext.transforms = matrices
-				poseContext.transformedByClient = self._transformed
-				poseContext.selectedBoneMatrices = self._matrices[client]
-				poseContext.forceCurrentGoal = false
-				RagdollPoser.Constraints:EvaluatePose(entity, poseContext)
-			end
-		end
+		self:TransformPoseConstraints()
 	end
 
 	-- After caching our directions,
@@ -1263,7 +1513,7 @@ local function onLeftClickDown(x, y, tr)
 				local phys = eyeTrace.PhysicsBone
 				if phys then
 					local bone = entity:TranslatePhysBoneToBone(phys)
-					RagdollPoser.Selection:SelectOne(bone, client, input.IsShiftDown())
+					RagdollPoser.Selection:SelectOne(bone >= 0 and bone or 0, client, input.IsShiftDown())
 				end
 			end
 		end

@@ -1099,6 +1099,7 @@ local function transformSliders(cPanel, sliderType, valueChanged)
 				RagdollPoser.Gizmo:SetMovingUI(true)
 				RagdollPoser.Gizmo:SetMoving(true)
 				RagdollPoser.Gizmo:PreTransform()
+				hook.Run("RagdollPoser_Gizmo_PreTransform")
 			elseif not editing and lastEdit then
 				-- We're done!
 				RagdollPoser.Gizmo:SetMoving(false)
@@ -1110,6 +1111,7 @@ local function transformSliders(cPanel, sliderType, valueChanged)
 
 				RagdollPoser.Gizmo:SetOrientation(lastOrientation)
 				RagdollPoser.Gizmo:OnModeChanged(lastMode)
+				hook.Run("RagdollPoser_Gizmo_PostTransform")
 			end
 			if editing then
 				MGR:SetDelta(currentValue - oldValue)
@@ -1123,21 +1125,90 @@ local function transformSliders(cPanel, sliderType, valueChanged)
 	return sliders
 end
 
+local function clampScale(x)
+	local sign = x >= 0 and 1 or -1
+	return sign * math.max(math.abs(x), 0.001)
+end
+
 ---@param cPanel ControlPanel
 ---@param sliderType GizmoMode
 ---@param valueChanged DeltaCallback?
 local function transformEntry(cPanel, sliderType, valueChanged)
 	local entry = vgui.Create("DTextEntry", cPanel)
+	entry:SetEditable(true)
 	entry:SetText("0 0 0")
+	entry:SetUpdateOnType(true)
 
-	---TODO: Implement transform setting here
+	local lastMode
+	local lastOrientation
 	local oldState = string.Split(entry:GetText(), " ")
+	local currentState
+	function entry:OnGetFocus()
+		self.sent = false
+		hook.Run("OnTextEntryGetFocus", self)
+		oldState = string.Split(entry:GetText(), " ")
+		currentState = table.Copy(oldState)
+		lastMode = RagdollPoser.Gizmo:GetMode()
+		lastOrientation = RagdollPoser.Gizmo:GetOrientation()
+		RagdollPoser.Gizmo:SetOrientation(RagdollPoser.Gizmo.Orientation.Local)
+		RagdollPoser.Gizmo:OnModeChanged(sliderType)
+		RagdollPoser.Gizmo._gizmoIndex = 1
+		RagdollPoser.Gizmo:SetOperating(true)
+		-- Let's move shit
+		RagdollPoser.Gizmo:PreTransform()
+		hook.Run("RagdollPoser_Gizmo_PreTransform")
+	end
+
+	-- FIXME: Sometimes the transform doesn't get set back to the exact value
+	-- Why is that?
+	function entry:OnLoseFocus()
+		hook.Call("OnTextEntryLoseFocus", nil, self)
+		if self.sent then return end
+
+		local x = currentState[1] == "*" and "%s" or "%.3f"
+		local y = currentState[2] == "*" and "%s" or "%.3f"
+		local z = currentState[3] == "*" and "%s" or "%.3f"
+		local new = Format(Format("%s %s %s", x, y, z), currentState[1], currentState[2], currentState[3])
+		entry:SetText(new)
+
+		RagdollPoser.Gizmo:PostTransform()
+		RagdollPoser.Gizmo:SetOperating(false)
+
+		RagdollPoser.Gizmo:SetOrientation(lastOrientation)
+		RagdollPoser.Gizmo:OnModeChanged(lastMode)
+		hook.Run("RagdollPoser_Gizmo_PostTransform")
+		self.sent = true
+	end
+
 	function entry:OnValueChange()
 		if self.updating then
 			return
 		end
 
 		local state = string.Split(entry:GetText(), " ")
+		local change
+		local oldX, oldY, oldZ = oldState[1] == "*" and 0 / 0 or oldState[1], oldState[2] == "*" and 0 / 0 or oldState
+			[1],
+			oldState[3] == "*" and 0 / 0 or oldState[1]
+		-- We'll use nans to indicate that we're not changing a certain part of a matrix
+		-- `tonumber`ing them also results in a nan.
+		local x, y, z = tonumber(state[1]) or tonumber(oldX), tonumber(state[2]) or tonumber(oldY),
+			tonumber(state[3]) or tonumber(oldZ)
+		if sliderType == RagdollPoser.Gizmo.Mode.Rotation then
+			change = Angle(x, y, z)
+		else
+			if sliderType == RagdollPoser.Gizmo.Mode.Scale then
+				x = x == x and clampScale(x) or x
+				y = y == y and clampScale(y) or y
+				z = z == z and clampScale(z) or z
+			end
+			change = Vector(x, y, z)
+		end
+		RagdollPoser.Gizmo:TransformUI(sliderType, change)
+		currentState = change:ToTable()
+
+		-- validate the state, and then set oldState to state.
+		-- when we lose focus, then it will use the old state value
 		if valueChanged then
 			valueChanged(tonumber(state[1]), tonumber(state[2]), tonumber(state[3]))
 		end

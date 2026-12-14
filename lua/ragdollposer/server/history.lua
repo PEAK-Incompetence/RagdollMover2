@@ -162,7 +162,7 @@ function MGR:AddEntry(entity, entry)
     saveBones(entity, subentry.pose.bones)
     saveLocals(entity, subentry.pose.locals)
 
-    entry.entries[#entry + 1] = subentry
+    entry.entries[#entry.entries + 1] = subentry
 end
 
 function MGR:SeekEntry(ply, pos)

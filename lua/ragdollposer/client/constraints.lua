@@ -418,23 +418,32 @@ function MGR:PushBatch(entity, batch, offset)
 	EntityConstraintStacks[entity] = stack
 	refreshStack(entity)
 	local constraints = {}
-	for _, b in ipairs(batch) do
+	local sourceCount = #batch
+	local destinationCount = #stack.array
+
+	offset = offset or destinationCount + 1
+
+	for i = destinationCount, offset, -1 do
+		local newIndex = i + sourceCount
+		local c = stack.array[i]
+		stack.array[newIndex] = c
+		stack.set[c._id] = newIndex
+		EntityConstraintStacks[entity] = stack
+	end
+	for i = 1, sourceCount do
+		local newIndex = offset + i - 1
+		local b = batch[i]
 		local type, state, name = b.type, b.state, b.name
 		local constraint = constructConstraint(entity, type, state, name)
 		if constraint then
-			if offset then
-				-- TODO: Figure out logic for doing this. maybe use table.insert
-				-- even then, another hook would need to run for ui to handle constraints being inserted in arbitrary positions
-			else
-				local index = #stack.array + 1
-				stack.array[index] = constraint
-				stack.set[constraint._id] = index
-				constraints[#constraints + 1] = constraint
-				EntityConstraintStacks[entity] = stack
-			end
+			stack.array[newIndex] = constraint
+			stack.set[constraint._id] = newIndex
+			constraints[#constraints + 1] = constraint
+			EntityConstraintStacks[entity] = stack
 		end
 	end
-	hook.Run("RagdollPoser_Constraints_ConstraintCreated", entity, constraints)
+
+	hook.Run("RagdollPoser_Constraints_ConstraintCreated", entity, constraints, offset)
 	EntityConstraintStacks[entity] = stack
 	self:UpdateConstraints()
 	self:UpdateGraph()

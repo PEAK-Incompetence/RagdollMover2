@@ -1223,12 +1223,11 @@ local function openConstraintBrowser(MGR)
 						RagdollPoser.File.ConstraintLoadType.Replace,
 						check:GetChecked(), loadCallback)
 				end)
-				-- TODO: Figure ouot how to handle inserting constraint entries at arbitrary positions
-				-- menu:AddOption("#tool.ragdollposer.constraint.browser.prepend", function()
-				-- 	RagdollPoser.File:LoadConstraintPreset(entity, selectedPath,
-				-- 		RagdollPoser.File.ConstraintLoadType.Prepend,
-				-- 		check:GetChecked(), loadCallback)
-				-- end)
+				menu:AddOption("#tool.ragdollposer.constraint.browser.prepend", function()
+					RagdollPoser.File:LoadConstraintPreset(entity, selectedPath,
+						RagdollPoser.File.ConstraintLoadType.Prepend,
+						check:GetChecked(), loadCallback)
+				end)
 				menu:AddOption("#tool.ragdollposer.constraint.browser.append", function()
 					RagdollPoser.File:LoadConstraintPreset(entity, selectedPath,
 						RagdollPoser.File.ConstraintLoadType.Append,
@@ -1682,8 +1681,10 @@ function MGR:BuildCPanel(cpanel)
 		populateEntities(entitySelector, RagdollPoser.Entity:GetClientEntities(), selectedEntities)
 		updateBoneTree(boneTree, selection, boneTypeRestriction)
 		local selectedEntity = selection[#selection]
+		if selectedEntity ~= entitySelector.selected then
+			updateConstraintUI(selectedEntity)
+		end
 		entitySelector.selected = selectedEntity
-		updateConstraintUI(selectedEntity)
 
 		setEnabledConstraintButtons()
 
@@ -1700,11 +1701,15 @@ function MGR:BuildCPanel(cpanel)
 		end
 	end)
 
-	hook.Add("RagdollPoser_Constraints_ConstraintCreated", "UI_UpdateEntities", function(entity, constraints)
+	hook.Add("RagdollPoser_Constraints_ConstraintCreated", "UI_UpdateEntities", function(entity, constraints, offset)
 		local client = RagdollPoser.Entity:GetClientFromEntity(entity)
 		if client == entitySelector.selected then
-			for _, constraint in ipairs(constraints) do
-				makeConstraintEntry(constraintList, entity, constraint)
+			if offset then -- Too lazy to do prepending or inserting in generic positions here so gonna do this
+				updateConstraintUI(client)
+			else
+				for _, constraint in ipairs(constraints) do
+					makeConstraintEntry(constraintList, entity, constraint)
+				end
 			end
 		end
 	end)

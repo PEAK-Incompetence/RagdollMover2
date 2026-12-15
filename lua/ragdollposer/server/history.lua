@@ -435,3 +435,9 @@ concommand.Add("ragdollposer_redo", function(ply, cmd, args, argStr)
     end
     chooseDo(ply, false)
 end)
+
+local function receiveUndo(len, ply)
+    local isUndo = net.ReadBool()
+    chooseDo(ply, isUndo)
+end
+RagdollPoser.Networking.DefineReceiver("Undo", receiveUndo)

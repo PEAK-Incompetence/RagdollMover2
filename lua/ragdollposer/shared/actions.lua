@@ -11,6 +11,9 @@ RagdollPoser.Actions = {
 	AttachSurface = 4, -- Places held entity onto the world geometry
 	DoPrecision = 5,   -- Increase the precision of gizmo movement
 	CycleGizmoScale = 6, -- Cycle to gizmo scale separately
+	SwitchScale = 7,   -- Cycle to size of arrows, discs, and scale gizmos
+	Undo = 8,
+	Redo = 9,
 }
 
 RagdollPoser.ActionName = table.Flip(RagdollPoser.Actions)

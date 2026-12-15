@@ -9,6 +9,7 @@ TOOL.ConfigName = ""
 
 TOOL.ClientConVar["width"] = 0.25
 TOOL.ClientConVar["scale"] = 30
+TOOL.ClientConVar["scale_preset"] = 2
 TOOL.ClientConVar["partial"] = 1
 TOOL.ClientConVar["local"] = 0
 TOOL.ClientConVar["localoffset"] = 0

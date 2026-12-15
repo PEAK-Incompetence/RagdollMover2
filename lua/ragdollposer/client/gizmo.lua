@@ -151,6 +151,10 @@ local MGR = {
 
 	_lastHovering = false,
 	_hovering = false,
+
+	---@type GizmoScaleType
+	_scalePreset = 2,
+	_scaleIndex = 0,
 }
 
 function MGR:UpdateOffset()
@@ -176,6 +180,14 @@ end
 function MGR:GetOffset()
 	return self._gizmoProps.offset
 end
+
+function MGR:SwitchScale()
+	local scalePreset = MGR.ScalePresets[self._scalePreset]
+	self._scaleIndex = (self._scaleIndex + 1) % #scalePreset
+	local newScale = scalePreset[self._scaleIndex + 1]
+	RunConsoleCommand("ragdollposer_scale", newScale)
+end
+
 ---@param selection table
 local function setPositionFromSelection(selection)
 	local selectedPos = Vector()
@@ -225,6 +237,23 @@ MGR.Mode = {
 	Translation = 0,
 	Rotation = 1,
 	Scale = 2,
+}
+
+---@alias GizmoScaleType integer
+MGR.ScaleType = {
+	Tiny = 0,
+	Small = 1,
+	Medium = 2,
+	Big = 3,
+	Huge = 4,
+}
+
+MGR.ScalePresets = {
+	[MGR.ScaleType.Tiny] = { 1, 2, 4, 8, 16 },
+	[MGR.ScaleType.Small] = { 1, 2, 5, 10, 20 },
+	[MGR.ScaleType.Medium] = { 5, 10, 25, 50, 100 },
+	[MGR.ScaleType.Big] = { 25, 50, 125, 250, 500 },
+	[MGR.ScaleType.Huge] = { 50, 100, 250, 500, 1000 },
 }
 
 local numModes = table.Count(MGR.Mode)
@@ -2083,8 +2112,23 @@ local function onKeyPress(actions)
 		RagdollPoser.Selection:SetSelection(table.Copy(rootResetBone))
 		rootResetBone = table.Copy(selection)
 	end
+	if actions[RagdollPoser.Actions.SwitchScale] then
+		MGR:SwitchScale()
+	end
+	if actions[RagdollPoser.Actions.Undo] then
+		RagdollPoser.Networking.Undo()
+		net.WriteBool(true)
+		net.SendToServer()
+	end
+	if actions[RagdollPoser.Actions.Redo] then
+		RagdollPoser.Networking.Undo()
+		net.WriteBool(false)
+		net.SendToServer()
+	end
 end
 hook.Add("RagdollPoser_Input_KeyPress", "Gizmo", onKeyPress)
+
+RagdollPoser.Networking.Undo = RagdollPoser.Networking.DefineSender("Undo")
 
 local function onKeyRelease(actions)
 	if actions[RagdollPoser.Actions.DoPrecision] then
@@ -2255,6 +2299,10 @@ end)
 
 convarUpdater("ragdollposer_children_rotate", function(_, old, new)
 	MGR._gizmoProps.childrenRotate = tobool(tonumber(new))
+end)
+
+convarUpdater("ragdollposer_scale_preset", function(_, old, new)
+	MGR._scalePreset = tonumber(new)
 end)
 
 concommand.Add("ragdollposer_resetgizmo", function()

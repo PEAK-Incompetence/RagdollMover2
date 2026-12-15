@@ -115,7 +115,7 @@ MGR:Init()
 MGR:UpdateTheme()
 
 -- TODO: Do away with the preset editor and use our own. UI should be similar to the constraint presets
-local function buildUI(cPanel)
+function MGR:ConstructUI(cPanel)
 	---@class ThemeColorPresets: ControlPresets
 	local ctrlPresets = cPanel:ToolPresets("ragdollposer_themes", {
 		ragdollposer_theme = "default"
@@ -241,8 +241,3 @@ local function buildUI(cPanel)
 		end)
 	end
 end
-hook.Remove("PopulateToolMenu", "RagdollPoser_Themes")
-hook.Add("PopulateToolMenu", "RagdollPoser_Themes", function()
-	spawnmenu.AddToolMenuOption("Utilities", language.GetPhrase("#tool.ragdollposer.name"), "themes", "Themes", "", "",
-		buildUI)
-end)

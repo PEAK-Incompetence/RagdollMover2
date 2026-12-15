@@ -60,6 +60,24 @@ registerInputConVar(
 	KEY_E,
 	RagdollPoser.Actions.CycleGizmoScale
 )
+registerInputConVar(
+	"ragdollposer_scale_key",
+	"Input for attaching an object to the nearest surface with the omnipos gizmo",
+	KEY_NONE,
+	RagdollPoser.Actions.SwitchScale
+)
+registerInputConVar(
+	"ragdollposer_undo_key",
+	"Input to undo a pose action",
+	KEY_NONE,
+	RagdollPoser.Actions.Undo
+)
+registerInputConVar(
+	"ragdollposer_redo_key",
+	"Input to redo a pose action",
+	KEY_NONE,
+	RagdollPoser.Actions.Redo
+)
 
 local function refreshKeys()
 	for _, convarInfo in ipairs(inputConVars) do

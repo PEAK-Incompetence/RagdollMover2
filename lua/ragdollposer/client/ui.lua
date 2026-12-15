@@ -268,6 +268,33 @@ local function makeConstraintEntry(parent, entity, constraint)
 	function entry.Header:DoRightClick()
 		local menu = DermaMenu()
 
+		local sort = menu:AddSubMenu("#tool.ragdollposer.constraint.sort")
+		sort:AddOption("#tool.ragdollposer.constraint.sort.totop", function()
+			local stack = RagdollPoser.Constraints:GetConstraintStack(entity)
+			local otherConstraint = stack[1]
+			if otherConstraint == constraint then return end
+			RagdollPoser.Constraints:MoveTo(entity, constraint, otherConstraint, false)
+			MGR.UpdateConstraintUI(RagdollPoser.Entity:GetClientFromEntity(entity))
+		end)
+		sort:AddOption("#tool.ragdollposer.constraint.sort.tobottom", function()
+			local stack = RagdollPoser.Constraints:GetConstraintStack(entity)
+			local otherConstraint = stack[#stack]
+			if otherConstraint == constraint then return end
+			RagdollPoser.Constraints:MoveTo(entity, constraint, otherConstraint, true)
+			MGR.UpdateConstraintUI(RagdollPoser.Entity:GetClientFromEntity(entity))
+		end)
+		sort:AddSpacer()
+		sort:AddOption("#tool.ragdollposer.constraint.sort.ikstop", function()
+			local stack = RagdollPoser.Constraints:GetConstraintStack(entity)
+			for _, c in ipairs(stack) do
+				local firstConstraint = stack[1]
+				if c.Properties.type == "ik" then
+					RagdollPoser.Constraints:MoveTo(entity, c, firstConstraint, false)
+				end
+			end
+			MGR.UpdateConstraintUI(RagdollPoser.Entity:GetClientFromEntity(entity))
+		end)
+		menu:AddSpacer()
 		menu:AddOption("#tool.ragdollposer.constraint.remove", function()
 			RagdollPoser.Constraints:Remove(entity, constraint._id)
 			entry:Remove()
@@ -1410,6 +1437,19 @@ end
 
 ---@param cpanel ControlPanel
 function MGR:BuildCPanel(cpanel)
+	local propertySheet = vgui.Create("DPropertySheet", cpanel)
+	cpanel:AddItem(propertySheet)
+	cpanel:DockPadding(0, 0, 0, 0)
+	propertySheet:SizeTo(-1, 800, 0)
+	propertySheet:DockMargin(0, 0, 0, 0)
+	function propertySheet:Paint()
+	end
+
+	-- local oldLayout = propertySheet.PerformLayout
+	-- function propertySheet:PerformLayout(w, h)
+	-- 	oldLayout(self, w, h)
+	-- end
+
 	local gizmoCategory = makeCategory(cpanel, language.GetPhrase("#tool.ragdollposer.gizmo"), "ControlPanel")
 	gizmoCategory:CheckBox("#tool.ragdollposer.local", "ragdollposer_local")
 	gizmoCategory
@@ -1439,6 +1479,18 @@ function MGR:BuildCPanel(cpanel)
 		action = RagdollPoser.Actions.AttachSurface,
 	})
 
+	local gizmoCombo = gizmoCategory:ComboBox("#tool.ragdollposer.scale.preset", "ragdollposer_scale_preset")
+	gizmoCombo:AddChoice("#tool.ragdollposer.scale.preset.tiny", RagdollPoser.Gizmo.ScaleType.Tiny)
+	gizmoCombo:AddChoice("#tool.ragdollposer.scale.preset.small", RagdollPoser.Gizmo.ScaleType.Small)
+	gizmoCombo:AddChoice("#tool.ragdollposer.scale.preset.medium", RagdollPoser.Gizmo.ScaleType.Medium)
+	gizmoCombo:AddChoice("#tool.ragdollposer.scale.preset.big", RagdollPoser.Gizmo.ScaleType.Big)
+	gizmoCombo:AddChoice("#tool.ragdollposer.scale.preset.huge", RagdollPoser.Gizmo.ScaleType.Huge)
+	local gizmoScaleSwitch = keyBinder(gizmoCategory, {
+		label = "#tool.ragdollposer.scale.preset.key",
+		cvar = "ragdollposer_scale_key",
+		action = RagdollPoser.Actions.SwitchScale,
+	})
+
 	local gizmoOffsets =
 		makeCategory(gizmoCategory, language.GetPhrase("#tool.ragdollposer.gizmo.offset"), "ControlPanel")
 
@@ -1464,7 +1516,7 @@ function MGR:BuildCPanel(cpanel)
 		onGizmoChange(sliders)
 	end
 
-	gizmoOffsets:SetExpanded(false)
+	-- gizmoOffsets:SetExpanded(false)
 
 	local function offsetChanged(offset)
 		batch = true
@@ -1476,7 +1528,18 @@ function MGR:BuildCPanel(cpanel)
 	hook.Add("RagdollPoser_Gizmo_OffsetChanged", "UI", offsetChanged)
 
 	local misc = makeCategory(cpanel, language.GetPhrase("tool.ragdollposer.misc"), "ControlPanel")
-	misc:SetExpanded(false)
+
+	local undoRedo = keyBinder(misc, {
+		label = "#tool.ragdollposer.undo",
+		cvar = "ragdollposer_undo_key",
+		action = RagdollPoser.Actions.Undo,
+	}, {
+		label = "#tool.ragdollposer.redo",
+		cvar = "ragdollposer_redo_key",
+		action = RagdollPoser.Actions.Redo,
+	})
+
+	-- misc:SetExpanded(false)
 	local selection = misc:CheckBox("#tool.ragdollposer.selection", "ragdollposer_selection")
 	selection:SetTooltip("#tool.ragdollposer.selection.tooltip")
 	local skeleton = misc:CheckBox("#tool.ragdollposer.skeleton", "ragdollposer_skeleton")
@@ -1681,7 +1744,7 @@ function MGR:BuildCPanel(cpanel)
 		makeCategory(constraintCategory, language.GetPhrase("tool.ragdollposer.constraint.list"), "DForm")
 	local constraintListContainer = vgui.Create("DPanel", constraintListForm)
 	constraintListForm:AddItem(constraintListContainer)
-	constraintListContainer:SizeTo(-1, 200, 0)
+	constraintListContainer:SizeTo(-1, 600, 0)
 	---@class ConstraintForm: DCategoryList
 	---@field Items ConstraintEntry[]
 	---@field List DListLayout
@@ -1692,6 +1755,92 @@ function MGR:BuildCPanel(cpanel)
 	constraintList.Items = {}
 	-- print("constraint list items!")
 	-- print(constraintList.Items)
+
+	local function sheetContainer(panel)
+		local background = vgui.Create("DPanel", propertySheet)
+		local scroller = vgui.Create("DScrollPanel", background)
+		background:SetPaintBackground(false)
+
+		background:Dock(FILL)
+		scroller:Dock(FILL)
+		background:DockMargin(0, 0, 0, 0)
+
+		scroller:Add(panel)
+		scroller:DockMargin(0, 5, 0, 0)
+
+		return background
+	end
+
+	---@param tab DTab
+	local function tabPaint(tab)
+		function tab:Paint(w, h)
+			derma.SkinHook("Paint", "CollapsibleCategory", self, w, h)
+			return false
+		end
+
+		-- function tab:UpdateColours(skin)
+		-- 	if (not self:IsEnabled()) then return self:SetTextStyleColor(skin.Colours.Button.Disabled) end
+		-- 	if (self:IsDown()) then return self:SetTextStyleColor(skin.Colours.Button.Down) end
+		-- 	if (self.Hovered) then return self:SetTextStyleColor(skin.Colours.Button.Hover) end
+
+		-- 	return self:SetTextStyleColor(skin.Colours.Button.Normal)
+		-- end
+
+		-- tab:SetContentAlignment(7)
+		tab:SetTextInset(5, 0)
+		tab:SetFont("DermaDefaultBold")
+
+
+		function tab:UpdateColours(skin)
+			self:SetExpensiveShadow(1, Color(0, 0, 0, 200))
+			return self:SetTextStyleColor(skin.Colours.Category.Header)
+		end
+
+		function tab:GetTabHeight()
+			if (self:IsActive()) then
+				return 24
+			else
+				return 20
+			end
+		end
+
+		function tab:GetHeaderHeight()
+			if (self:IsActive()) then
+				return 28
+			else
+				return 20
+			end
+		end
+
+		function tab:GetExpanded()
+			return true
+		end
+
+		-- tab:SetDark(true)
+	end
+
+	function propertySheet:AddNewTab(label, panel, icon)
+		local sheet = propertySheet:AddSheet(label, sheetContainer(panel), icon)
+		tabPaint(sheet.Tab)
+		sheet.Tab:SetTooltip("#tool.ragdollposer.tab.tooltip")
+		return sheet
+	end
+
+	propertySheet.tabScroller:SetOverlap(-2)
+	local gizmoTab = propertySheet:AddNewTab("#tool.ragdollposer.gizmo", gizmoCategory, "icon16/wand.png")
+	local boneTab = propertySheet:AddNewTab("#tool.ragdollposer.bone", boneManip, "icon16/brick.png")
+	local constraintsTab = propertySheet:AddNewTab("#tool.ragdollposer.constraint", constraintCategory,
+		"icon16/bullet_wrench.png")
+	local miscTab = propertySheet:AddNewTab("#tool.ragdollposer.misc.short", misc, "icon16/cog.png")
+
+	local themes = makeCategory(cpanel, "#tool.ragdollposer.themes", "ControlPanel")
+	RagdollPoser.Themes:ConstructUI(themes)
+	propertySheet:AddNewTab("#tool.ragdollposer.themes", themes, "icon16/color_wheel.png")
+
+	local subtitles = makeCategory(cpanel, "#tool.ragdollposer.subtitles", "ControlPanel")
+	self:ConstructSubtitleUI(subtitles)
+	propertySheet:AddNewTab("#tool.ragdollposer.subtitles", subtitles, "icon16/page_white_text.png")
+
 
 	local function setEnabledConstraintButtons()
 		local enable = IsValid(entitySelector.selected)
@@ -1753,6 +1902,8 @@ function MGR:BuildCPanel(cpanel)
 	function entitySelector:EntitySelected(client)
 		updateConstraintUI(client)
 	end
+
+	MGR.UpdateConstraintUI = updateConstraintUI
 
 	-- Listen to system hooks and have that impact UI
 
@@ -1840,9 +1991,12 @@ function MGR:Initialize(cpanel)
 	end
 end
 
-local base = "#tool.ragdollposer.desc"
+local subtitleBase = "#tool.ragdollposer.desc"
+local tipBase = "#tool.ragdollposer.tip"
 local phraseCount = 0
+local tipCount = 0
 local phrase = language.GetPhrase("#tool.ragdollposer.desc1")
+local tip = language.GetPhrase("#tool.ragdollposer.tip1")
 
 function MGR:SelectPhrase(index)
 	index = index or math.random(1, phraseCount)
@@ -1854,25 +2008,39 @@ function MGR:SelectPhrase(index)
 	then
 		return self.subtitles[index]
 	else
-		return language.GetPhrase("#tool.ragdollposer.desc" .. index)
+		return language.GetPhrase(subtitleBase .. index)
 	end
 end
 
-function MGR:DrawPhrase(phrase)
-	language.Add("tool.ragdollposer.desc", phrase)
+---@param index integer?
+function MGR:SelectTip(index)
+	local tipIndex = index or math.random(1, tipCount)
+	return language.GetPhrase(tipBase .. tipIndex)
 end
 
-local lastTime = SysTime()
+function MGR:DrawPhrase(phrase)
+	language.Add(subtitleBase, phrase)
+end
+
+local lastDisplayTime = SysTime()
 -- Load all fun subtitles
 function MGR:InitializeDraw(subtitleName)
 	subtitleName = subtitleName or ""
 	local subtitles = RagdollPoser.File:LoadSubtitles(subtitleName)
 	self.subtitles = {}
 
+	for i = 1, 100 do
+		local test = language.GetPhrase(tipBase .. i)
+		if string.find(test, tipBase) then
+			tipCount = i - 1
+			break
+		end
+	end
+
 	if subtitleName == "" or not subtitles then
 		for i = 1, 100 do
-			local test = language.GetPhrase(base .. i)
-			if string.find(test, base) then
+			local test = language.GetPhrase(subtitleBase .. i)
+			if string.find(test, subtitleBase) then
 				phraseCount = i - 1
 				break
 			end
@@ -1881,25 +2049,42 @@ function MGR:InitializeDraw(subtitleName)
 		phraseCount = #subtitles
 		self.subtitles = subtitles
 	end
-	lastTime = -(1 + SysTime() + RealFrameTime())
+	lastDisplayTime = -(1 + SysTime() + RealFrameTime())
 end
 
 local math_abs = math.abs
 function MGR:Draw()
 	local now = SysTime()
 
-	if GetConVar("ragdollposer_funsubtitles"):GetBool() then
-		-- Have the phrases change on tool equips
-		if math_abs(now - lastTime - RealFrameTime()) > 0.5 then
-			phrase = self:SelectPhrase()
+	if math_abs(now - lastDisplayTime - RealFrameTime()) > 0.5 then
+		local roll = math.random()
+		if roll < 0.25 then
+			phrase = self:SelectTip()
+		else
+			if GetConVar("ragdollposer_funsubtitles"):GetBool() then
+				-- Have the phrases change on tool equips
+				phrase = self:SelectPhrase()
+			else
+				phrase = self:SelectPhrase(1)
+			end
 		end
-		lastTime = now
-	else
-		phrase = self:SelectPhrase(1)
-		lastTime = -(0.5 + SysTime() + RealFrameTime())
 	end
+	lastDisplayTime = now
+
+
 	self:DrawPhrase(phrase)
 end
+
+local function updateSubtitles(cvar, old, new)
+	if tobool(new) then
+		phrase = MGR:SelectPhrase()
+		lastDisplayTime = -(0.5 + SysTime() + RealFrameTime())
+	else
+		phrase = MGR:SelectPhrase(1)
+	end
+end
+cvars.RemoveChangeCallback("ragdollposer_funsubtitles", "ragdollposer_funsubtitles_update_subs")
+cvars.AddChangeCallback("ragdollposer_funsubtitles", updateSubtitles, "ragdollposer_funsubtitles_update_subs")
 
 ---@return string[]
 function MGR:GetCurrentSubtitles()
@@ -1909,7 +2094,7 @@ end
 MGR:InitializeDraw(subtitleConVar:GetString())
 
 
-local function buildUI(cPanel)
+function MGR:ConstructSubtitleUI(cPanel)
 	---@class SubtitlePresets: ControlPresets
 	local ctrlPresets = cPanel:ToolPresets("ragdollposer_funsubtitles_custom", {
 		ragdollposer_funsubtitles_custom = ""
@@ -2025,13 +2210,6 @@ local function buildUI(cPanel)
 		end)
 	end
 end
-
-hook.Remove("PopulateToolMenu", "RagdollPoser_subtitles")
-hook.Add("PopulateToolMenu", "RagdollPoser_subtitles", function()
-	spawnmenu.AddToolMenuOption("Utilities", language.GetPhrase("#tool.ragdollposer.name"), "subtitles", "Subtitles", "",
-		"",
-		buildUI)
-end)
 
 RagdollPoser.UI = MGR
 

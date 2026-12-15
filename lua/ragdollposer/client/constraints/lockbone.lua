@@ -35,7 +35,7 @@ function lock:ConstructUI(entry, props, state)
 
 	local constraint = self
 	ui.target:SetEditable(false)
-	ui.target:SetMouseInputEnabled(false)
+	ui.target:SetMouseInputEnabled(true)
 	ui.otherTarget = entry:TextEntry("#tool.ragdollposer.constraint.lockbone.child", "")
 	ui.otherTarget:SetEditable(false)
 	ui.otherTarget:SetMouseInputEnabled(true)

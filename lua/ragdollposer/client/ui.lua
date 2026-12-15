@@ -1529,16 +1529,6 @@ function MGR:BuildCPanel(cpanel)
 
 	local misc = makeCategory(cpanel, language.GetPhrase("tool.ragdollposer.misc"), "ControlPanel")
 
-	local undoRedo = keyBinder(misc, {
-		label = "#tool.ragdollposer.undo",
-		cvar = "ragdollposer_undo_key",
-		action = RagdollPoser.Actions.Undo,
-	}, {
-		label = "#tool.ragdollposer.redo",
-		cvar = "ragdollposer_redo_key",
-		action = RagdollPoser.Actions.Redo,
-	})
-
 	-- misc:SetExpanded(false)
 	local selection = misc:CheckBox("#tool.ragdollposer.selection", "ragdollposer_selection")
 	selection:SetTooltip("#tool.ragdollposer.selection.tooltip")
@@ -1553,7 +1543,6 @@ function MGR:BuildCPanel(cpanel)
 	local xraySelection = misc:CheckBox("#tool.ragdollposer.xray.selection", "ragdollposer_xray_selection")
 	xraySelection:SetTooltip("#tool.ragdollposer.xray.selection.tooltip")
 
-	-- The subtitle stuff should be the last item in the miscellaneous settings
 	local subtitle = misc:CheckBox("#tool.ragdollposer.misc.funsubtitles", "ragdollposer_funsubtitles")
 	subtitle:SetTooltip("#tool.ragdollposer.misc.funsubtitles.tooltip")
 	local subtitleCustom, subtitleLabel = misc:TextEntry("#tool.ragdollposer.misc.funsubtitles.custom",
@@ -1563,6 +1552,26 @@ function MGR:BuildCPanel(cpanel)
 	function subtitle:OnChange(newVal)
 		subtitleCustom:SetEnabled(newVal)
 	end
+
+	local undoRedo = keyBinder(misc, {
+		label = "#tool.ragdollposer.undo",
+		cvar = "ragdollposer_undo_key",
+		action = RagdollPoser.Actions.Undo,
+	}, {
+		label = "#tool.ragdollposer.redo",
+		cvar = "ragdollposer_redo_key",
+		action = RagdollPoser.Actions.Redo,
+	})
+
+	local tabCyclers = keyBinder(misc, {
+		label = "#tool.ragdollposer.tab.left",
+		cvar = "ragdollposer_tab_left_key",
+		action = RagdollPoser.Actions.CycleTabLeft,
+	}, {
+		label = "#tool.ragdollposer.tab.right",
+		cvar = "ragdollposer_tab_right_key",
+		action = RagdollPoser.Actions.CycleTabRight,
+	})
 
 	local boneManip = makeCategory(cpanel, language.GetPhrase("tool.ragdollposer.bone.manip"), "ControlPanel")
 
@@ -1823,23 +1832,33 @@ function MGR:BuildCPanel(cpanel)
 		local sheet = propertySheet:AddSheet(label, sheetContainer(panel), icon)
 		tabPaint(sheet.Tab)
 		sheet.Tab:SetTooltip("#tool.ragdollposer.tab.tooltip")
+		sheet.Tab.index = #propertySheet.Items
 		return sheet
 	end
 
 	propertySheet.tabScroller:SetOverlap(-2)
-	local gizmoTab = propertySheet:AddNewTab("#tool.ragdollposer.gizmo", gizmoCategory, "icon16/wand.png")
-	local boneTab = propertySheet:AddNewTab("#tool.ragdollposer.bone", boneManip, "icon16/brick.png")
-	local constraintsTab = propertySheet:AddNewTab("#tool.ragdollposer.constraint", constraintCategory,
+	local gizmoPage = propertySheet:AddNewTab("#tool.ragdollposer.gizmo", gizmoCategory, "icon16/wand.png")
+	local bonePage = propertySheet:AddNewTab("#tool.ragdollposer.bone", boneManip, "icon16/brick.png")
+	local constraintsPage = propertySheet:AddNewTab("#tool.ragdollposer.constraint", constraintCategory,
 		"icon16/bullet_wrench.png")
-	local miscTab = propertySheet:AddNewTab("#tool.ragdollposer.misc.short", misc, "icon16/cog.png")
+	local miscPage = propertySheet:AddNewTab("#tool.ragdollposer.misc.short", misc, "icon16/cog.png")
 
 	local themes = makeCategory(cpanel, "#tool.ragdollposer.themes", "ControlPanel")
 	RagdollPoser.Themes:ConstructUI(themes)
-	propertySheet:AddNewTab("#tool.ragdollposer.themes", themes, "icon16/color_wheel.png")
+	local themesPage = propertySheet:AddNewTab("#tool.ragdollposer.themes", themes, "icon16/color_wheel.png")
 
 	local subtitles = makeCategory(cpanel, "#tool.ragdollposer.subtitles", "ControlPanel")
 	self:ConstructSubtitleUI(subtitles)
-	propertySheet:AddNewTab("#tool.ragdollposer.subtitles", subtitles, "icon16/page_white_text.png")
+	local subtitlesPage = propertySheet:AddNewTab("#tool.ragdollposer.subtitles", subtitles, "icon16/page_white_text.png")
+
+	local pages = {
+		gizmo = gizmoPage.Tab,
+		bone = bonePage.Tab,
+		constraints = constraintsPage.Tab,
+		misc = miscPage.Tab,
+		themes = themesPage.Tab,
+		subtitles = subtitlesPage.Tab,
+	}
 
 
 	local function setEnabledConstraintButtons()
@@ -1976,6 +1995,55 @@ function MGR:BuildCPanel(cpanel)
 		boneTypeRestriction = self:CategoryToType(boneCategory)
 		populateBoneTree(boneTree, RagdollPoser.Selection:GetSelection(), boneTypeRestriction)
 	end)
+
+	local function cycleTab(step)
+		local currentTab = propertySheet:GetActiveTab()
+		local currentIndex = currentTab.index
+		local count = #propertySheet.Items
+		local nextIndex = ((currentIndex - 1 + step) % count) + 1
+		local nextTab = propertySheet.Items[nextIndex]
+		if nextTab then
+			propertySheet:SetActiveTab(nextTab.Tab)
+		end
+	end
+
+	local function inputHandler(actions)
+		if actions[RagdollPoser.Actions.CycleTabLeft] or actions[RagdollPoser.Actions.CycleTabRight] then
+			local step = 0
+			if actions[RagdollPoser.Actions.CycleTabLeft]  then
+				step = -1
+			end
+			if actions[RagdollPoser.Actions.CycleTabRight] then
+				step = 1
+			end
+			cycleTab(step)
+		end
+	end
+	hook.Add("RagdollPoser_Input_KeyPress", "UI_KeyPress", inputHandler)
+
+	concommand.Remove("ragdollposer_tab_left")
+	concommand.Add("ragdollposer_tab_left", function()
+		cycleTab(-1)
+	end)
+	concommand.Remove("ragdollposer_tab_right")
+	concommand.Add("ragdollposer_tab_right", function()
+		cycleTab(1)
+	end)
+	concommand.Remove("ragdollposer_tab")
+	concommand.Add("ragdollposer_tab", function(ply, cmd, args, argStr)
+		local pageInput = args[1]
+		local page = pages[pageInput]
+		if page then
+			propertySheet:SetActiveTab(page)
+		else
+			print("Usage: ragdollposer_tab <page_name>")
+			print("Valid <page_name>s:")
+			for name in pairs(pages) do
+				print(Format("\t- %s", name))
+			end
+		end
+	end)
+
 end
 
 ---@param cpanel ControlPanel

@@ -14,6 +14,8 @@ RagdollPoser.Actions = {
 	SwitchScale = 7,   -- Cycle to size of arrows, discs, and scale gizmos
 	Undo = 8,
 	Redo = 9,
+	CycleTabLeft = 10,
+	CycleTabRight = 11,
 }
 
 RagdollPoser.ActionName = table.Flip(RagdollPoser.Actions)

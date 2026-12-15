@@ -78,6 +78,18 @@ registerInputConVar(
 	KEY_NONE,
 	RagdollPoser.Actions.Redo
 )
+registerInputConVar(
+	"ragdollposer_tab_left_key",
+	"Input to move to left tool tab",
+	KEY_NONE,
+	RagdollPoser.Actions.CycleTabLeft
+)
+registerInputConVar(
+	"ragdollposer_tab_right_key",
+	"Input to move to right tool tab",
+	KEY_NONE,
+	RagdollPoser.Actions.CycleTabRight
+)
 
 local function refreshKeys()
 	for _, convarInfo in ipairs(inputConVars) do

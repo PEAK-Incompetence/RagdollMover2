@@ -19,6 +19,7 @@ TOOL.ClientConVar["drawsphere"] = 1
 TOOL.ClientConVar["tab_default"] = "gizmo"
 TOOL.ClientConVar["funsubtitles"] = 1
 TOOL.ClientConVar["selection"] = 1
+TOOL.ClientConVar["selection_type"] = 0
 TOOL.ClientConVar["snap"] = 0
 TOOL.ClientConVar["snap_value"] = 45
 TOOL.ClientConVar["skeleton"] = 0

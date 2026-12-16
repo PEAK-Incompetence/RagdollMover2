@@ -1623,6 +1623,10 @@ function MGR:BuildCPanel(cpanel)
 
 	preciseBoneManip:SetExpanded(false)
 
+	local selectionCombo = boneManip:ComboBox("#tool.ragdollposer.selection.type", "ragdollposer_selection_type")
+	selectionCombo:AddChoice("#tool.ragdollposer.selection.type.box", RagdollPoser.Selection.Type.Box)
+	selectionCombo:AddChoice("#tool.ragdollposer.selection.type.draw", RagdollPoser.Selection.Type.Draw)
+
 	boneManip:CheckBox("#tool.ragdollposer.mirror", "ragdollposer_mirror")
 	local mirrorCombo = boneManip:ComboBox("#tool.ragdollposer.mirror.axis", "ragdollposer_mirror_axis")
 	mirrorCombo:AddChoice("x", 0)

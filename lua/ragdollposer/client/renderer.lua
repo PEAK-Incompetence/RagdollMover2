@@ -101,6 +101,10 @@ function MGR:GetVisibleBones(client)
     return self._visibleBoneSet[client]
 end
 
+function MGR:GetAllVisibleBones(client)
+    return self._visibleBoneSet
+end
+
 function MGR:ResetHovered()
     hovered = {}
 end
@@ -530,6 +534,8 @@ function MGR:Render()
     self:DrawSelected()
     self:DrawHovered()
     self:DrawTraced()
+
+    RagdollPoser.Selection:DrawSelect()
     cam.End2D()
 
     local gizmoParent = RagdollPoser.Gizmo

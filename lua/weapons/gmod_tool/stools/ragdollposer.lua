@@ -16,6 +16,7 @@ TOOL.ClientConVar["localoffset"] = 0
 TOOL.ClientConVar["relativerotate"] = 0
 TOOL.ClientConVar["xray"] = 0
 TOOL.ClientConVar["drawsphere"] = 1
+TOOL.ClientConVar["tab_default"] = "gizmo"
 TOOL.ClientConVar["funsubtitles"] = 1
 TOOL.ClientConVar["selection"] = 1
 TOOL.ClientConVar["snap"] = 0
@@ -178,7 +179,7 @@ end
 
 -- Gizmo rendering entrypoint
 function TOOL:DrawHUD()
-	RagdollPoser.Gizmo:Render()
+	RagdollPoser.Renderer:Render()
 	RagdollPoser.UI:Draw()
 end
 

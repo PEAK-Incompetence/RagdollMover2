@@ -279,6 +279,7 @@ local function getBones(x, y)
 			continue
 		end
 
+		local visibleBoneSet = RagdollPoser.Renderer:GetVisibleBones(client)
 		RagdollPoser.Entity:ExposeBones(client)
 		for b = 0, client:GetBoneCount() - 1 do
 			if client:GetBoneName(b) == "__INVALIDBONE__" then
@@ -293,19 +294,21 @@ local function getBones(x, y)
 			end
 
 			client:CopyBoneMatrix(b, matrix)
-			local screenData = matrix and matrix:GetTranslation():ToScreen()
-			local onBone = MGR:RaycastBone(x, y, screenData.x, screenData.y)
+			local screenData = visibleBoneSet[b]
+			if not screenData then
+				continue
+			end
+			local tx, ty = screenData[1], screenData[2]
+			local onBone = MGR:RaycastBone(x, y, tx, ty)
 
 			local childSelected = false
 			for _, childBone in ipairs(client:GetChildBones(b)) do
-				client:CopyBoneMatrix(childBone, matrix)
-				local childScreenData = matrix and matrix:GetTranslation():ToScreen()
+				local childScreenData = visibleBoneSet[childBone]
 				if
 					not onBone
 					and not childSelected
 					and childScreenData
-					and childScreenData.visible
-					and MGR:RaycastBoneLine(x, y, screenData.x, screenData.y, childScreenData.x, childScreenData.y)
+					and MGR:RaycastBoneLine(x, y, tx, ty, childScreenData[1], childScreenData[2])
 				then
 					MGR:SetWasOnBone(true)
 					table.insert(selectionBuffer, b)
@@ -313,7 +316,7 @@ local function getBones(x, y)
 					childSelected = true
 				end
 			end
-			if screenData and screenData.visible and onBone then
+			if screenData and onBone then
 				MGR:SetWasOnBone(true)
 				table.insert(selectionBuffer, b)
 				table.insert(selectionBuffer, client)

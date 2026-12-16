@@ -1435,6 +1435,9 @@ local function openConstraintBrowser(MGR)
 	MGR.ConstraintFrame:MakePopup()
 end
 
+local tipCount = 0
+local tipBase = "#tool.ragdollposer.tip"
+
 ---@param cpanel ControlPanel
 function MGR:BuildCPanel(cpanel)
 	local propertySheet = vgui.Create("DPropertySheet", cpanel)
@@ -1552,6 +1555,10 @@ function MGR:BuildCPanel(cpanel)
 	function subtitle:OnChange(newVal)
 		subtitleCustom:SetEnabled(newVal)
 	end
+
+	local defaultTabEntry = misc:TextEntry("#tool.ragdollposer.tab.default",
+		"ragdollposer_tab_default")
+	defaultTabEntry:SetTooltip("#tool.ragdollposer.tab.default.tooltip")
 
 	local undoRedo = keyBinder(misc, {
 		label = "#tool.ragdollposer.undo",
@@ -1765,6 +1772,46 @@ function MGR:BuildCPanel(cpanel)
 	-- print("constraint list items!")
 	-- print(constraintList.Items)
 
+	local tips = makeCategory(cpanel, "#tool.ragdollposer.tips", "ControlPanel")
+	local tipList = vgui.Create("DListView", tips)
+	tips:AddItem(tipList)
+	tipList:SizeTo(-1, 600, 0)
+
+	tipList:AddColumn("Id")
+	tipList:AddColumn(language.GetPhrase("#tool.ragdollposer.tip"))
+	for i = 1, tipCount do
+		local line = tipList:AddLine(i, language.GetPhrase(tipBase .. i))
+		if line.Columns[2].SetWrap then
+			line.Columns[2]:SetWrap(true)
+		end
+		line.Columns[2]:SizeToContents()
+	end
+	function tipList:DataLayout()
+		local y = 0
+
+		local alt = false
+		for k, Line in ipairs(self.Sorted) do
+			if (not Line:IsVisible()) then continue end
+
+			Line:SetPos(1, y)
+			Line:SetSize(self:GetWide() - 2, Line.Columns[2]:GetTall())
+			Line:DataLayout(self)
+
+			Line:SetAltLine(alt)
+			alt = ! alt
+
+			y = y + Line:GetTall()
+		end
+
+		return y
+	end
+
+	local themes = makeCategory(cpanel, "#tool.ragdollposer.themes", "ControlPanel")
+	RagdollPoser.Themes:ConstructUI(themes)
+
+	local subtitles = makeCategory(cpanel, "#tool.ragdollposer.subtitles", "ControlPanel")
+	self:ConstructSubtitleUI(subtitles)
+
 	local function sheetContainer(panel)
 		local background = vgui.Create("DPanel", propertySheet)
 		local scroller = vgui.Create("DScrollPanel", background)
@@ -1799,7 +1846,6 @@ function MGR:BuildCPanel(cpanel)
 		tab:SetTextInset(5, 0)
 		tab:SetFont("DermaDefaultBold")
 
-
 		function tab:UpdateColours(skin)
 			self:SetExpensiveShadow(1, Color(0, 0, 0, 200))
 			return self:SetTextStyleColor(skin.Colours.Category.Header)
@@ -1828,38 +1874,41 @@ function MGR:BuildCPanel(cpanel)
 		-- tab:SetDark(true)
 	end
 
-	function propertySheet:AddNewTab(label, panel, icon)
+	local pages = {}
+
+	---@param label string
+	---@param panel Panel
+	---@param icon string
+	---@param id string
+	function propertySheet:AddNewTab(label, panel, icon, id)
 		local sheet = propertySheet:AddSheet(label, sheetContainer(panel), icon)
 		tabPaint(sheet.Tab)
 		sheet.Tab:SetTooltip("#tool.ragdollposer.tab.tooltip")
 		sheet.Tab.index = #propertySheet.Items
+		sheet.Tab.id = id
+
+		pages[id] = sheet.Tab
 		return sheet
 	end
 
+	function propertySheet:OnActiveTabChanged(old, new)
+		cookie.Set("rgp_tab", new.id)
+	end
+
 	propertySheet.tabScroller:SetOverlap(-2)
-	local gizmoPage = propertySheet:AddNewTab("#tool.ragdollposer.gizmo", gizmoCategory, "icon16/wand.png")
-	local bonePage = propertySheet:AddNewTab("#tool.ragdollposer.bone", boneManip, "icon16/brick.png")
-	local constraintsPage = propertySheet:AddNewTab("#tool.ragdollposer.constraint", constraintCategory,
-		"icon16/bullet_wrench.png")
-	local miscPage = propertySheet:AddNewTab("#tool.ragdollposer.misc.short", misc, "icon16/cog.png")
+	propertySheet:AddNewTab("#tool.ragdollposer.gizmo", gizmoCategory, "icon16/wand.png", "gizmo")
+	propertySheet:AddNewTab("#tool.ragdollposer.bone", boneManip, "icon16/brick.png", "bone")
+	propertySheet:AddNewTab("#tool.ragdollposer.constraint", constraintCategory,
+		"icon16/bullet_wrench.png", "constraints")
+	propertySheet:AddNewTab("#tool.ragdollposer.misc.short", misc, "icon16/cog.png", "misc")
+	propertySheet:AddNewTab("#tool.ragdollposer.themes", themes, "icon16/color_wheel.png", "themes")
+	propertySheet:AddNewTab("#tool.ragdollposer.subtitles", subtitles, "icon16/page_white_text.png", "subtitles")
+	propertySheet:AddNewTab("#tool.ragdollposer.tips", tips, "icon16/information.png", "tips")
 
-	local themes = makeCategory(cpanel, "#tool.ragdollposer.themes", "ControlPanel")
-	RagdollPoser.Themes:ConstructUI(themes)
-	local themesPage = propertySheet:AddNewTab("#tool.ragdollposer.themes", themes, "icon16/color_wheel.png")
-
-	local subtitles = makeCategory(cpanel, "#tool.ragdollposer.subtitles", "ControlPanel")
-	self:ConstructSubtitleUI(subtitles)
-	local subtitlesPage = propertySheet:AddNewTab("#tool.ragdollposer.subtitles", subtitles, "icon16/page_white_text.png")
-
-	local pages = {
-		gizmo = gizmoPage.Tab,
-		bone = bonePage.Tab,
-		constraints = constraintsPage.Tab,
-		misc = miscPage.Tab,
-		themes = themesPage.Tab,
-		subtitles = subtitlesPage.Tab,
-	}
-
+	local cvar = GetConVar("ragdollposer_tab_default")
+	local activeTab = pages[cookie.GetString("rgp_tab", nil) or string.lower(cvar:GetString()) or "gizmo"]
+	propertySheet:SetActiveTab(activeTab)
+	propertySheet.tabScroller:ScrollToChild(activeTab)
 
 	local function setEnabledConstraintButtons()
 		local enable = IsValid(entitySelector.selected)
@@ -2010,7 +2059,7 @@ function MGR:BuildCPanel(cpanel)
 	local function inputHandler(actions)
 		if actions[RagdollPoser.Actions.CycleTabLeft] or actions[RagdollPoser.Actions.CycleTabRight] then
 			local step = 0
-			if actions[RagdollPoser.Actions.CycleTabLeft]  then
+			if actions[RagdollPoser.Actions.CycleTabLeft] then
 				step = -1
 			end
 			if actions[RagdollPoser.Actions.CycleTabRight] then
@@ -2037,13 +2086,12 @@ function MGR:BuildCPanel(cpanel)
 			propertySheet:SetActiveTab(page)
 		else
 			print("Usage: ragdollposer_tab <page_name>")
-			print("Valid <page_name>s:")
+			print("Valid pages:")
 			for name in pairs(pages) do
-				print(Format("\t- %s", name))
+				print(Format("    - %s", name))
 			end
 		end
 	end)
-
 end
 
 ---@param cpanel ControlPanel
@@ -2059,13 +2107,10 @@ function MGR:Initialize(cpanel)
 	end
 end
 
-local subtitleBase = "#tool.ragdollposer.desc"
-local tipBase = "#tool.ragdollposer.tip"
+local subtitleBase = "tool.ragdollposer.desc"
 local phraseCount = 0
-local tipCount = 0
 local phrase = language.GetPhrase("#tool.ragdollposer.desc1")
-local tip = language.GetPhrase("#tool.ragdollposer.tip1")
-
+local tip = language.GetPhrase("#tool.ragdollposer.tip.base")
 function MGR:SelectPhrase(index)
 	index = index or math.random(1, phraseCount)
 	if
@@ -2086,6 +2131,7 @@ function MGR:SelectTip(index)
 	return language.GetPhrase(tipBase .. tipIndex)
 end
 
+language.Add(subtitleBase, "placeholder")
 function MGR:DrawPhrase(phrase)
 	language.Add(subtitleBase, phrase)
 end
@@ -2120,14 +2166,16 @@ function MGR:InitializeDraw(subtitleName)
 	lastDisplayTime = -(1 + SysTime() + RealFrameTime())
 end
 
+local tipProbability = CreateClientConVar("ragdollposer_tip_probability", 0.75, true, false,
+	"The frequency of which a tip will display", 0, 1)
 local math_abs = math.abs
 function MGR:Draw()
 	local now = SysTime()
 
 	if math_abs(now - lastDisplayTime - RealFrameTime()) > 0.5 then
 		local roll = math.random()
-		if roll < 0.25 then
-			phrase = self:SelectTip()
+		if roll < tipProbability:GetFloat() then
+			phrase = language.FormatPhrase(tip, self:SelectTip())
 		else
 			if GetConVar("ragdollposer_funsubtitles"):GetBool() then
 				-- Have the phrases change on tool equips
@@ -2138,7 +2186,6 @@ function MGR:Draw()
 		end
 	end
 	lastDisplayTime = now
-
 
 	self:DrawPhrase(phrase)
 end
@@ -2160,7 +2207,6 @@ function MGR:GetCurrentSubtitles()
 end
 
 MGR:InitializeDraw(subtitleConVar:GetString())
-
 
 function MGR:ConstructSubtitleUI(cPanel)
 	---@class SubtitlePresets: ControlPresets
@@ -2282,3 +2328,8 @@ end
 RagdollPoser.UI = MGR
 
 hook.Run("RagdollPoser_UI_Refresh")
+
+hook.Add("ShutDown", "RagdollPoser_UI_Cleanup", function()
+	-- Indicates the user about their previous state, if they did not leave gracefully
+	cookie.Delete("rgp_tab")
+end)

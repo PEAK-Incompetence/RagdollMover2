@@ -32,8 +32,17 @@ MGR.ClientBoneCallbacks = MGR.ClientBoneCallbacks or {}
 ---@type {[Entity]: integer}
 MGR.EntityPhysBoneCount = MGR.EntityPhysBoneCount or {}
 
+local GHOST_MOVE_THRESHOLD = 15
+local GHOST_STILL_THRESHOLD = 8
+local ENTITY_STILL_THRESHOLD = 16
+local ENTITY_MOVE_THRESHOLD = 4
+
 MGR._themeProps = MGR._themeProps or {
-	ghost = Color(217, 217, 217):ToVector()
+	ghost = Color(217, 217, 217):ToVector(),
+	previewAlphaMoving = GHOST_MOVE_THRESHOLD,
+	previewAlphaStatic = GHOST_STILL_THRESHOLD,
+	entityAlphaMoving = ENTITY_STILL_THRESHOLD,
+	entityAlphaStatic = ENTITY_MOVE_THRESHOLD,
 }
 
 local function refreshClientData()
@@ -67,6 +76,10 @@ local xray = CreateClientConVar(
 	1
 )
 
+local doGhost = CreateClientConVar("ragdollposer_do_ghost", 1, true, true,
+	"Enable movement preview. If set to 0, then during movement, only the ghost will render without an entity in the way",
+	0, 1)
+
 --- @param client ClientEntity
 --- @param source Entity
 local function copyVisualsToClient(client, source)
@@ -95,8 +108,8 @@ local bayer4x4 = {
 }
 
 -- Create a render target to store the above 4x4 Bayer slop
-local checkerRT = GetRenderTargetEx(
-	"_rt_rgp_ghost",
+local checkerRT1 = GetRenderTargetEx(
+	"_rt_rgp_ghost1",
 	4, 4,
 	RT_SIZE_NO_CHANGE,
 	MATERIAL_RT_DEPTH_NONE,
@@ -105,19 +118,26 @@ local checkerRT = GetRenderTargetEx(
 	IMAGE_FORMAT_RGBA8888
 )
 
-local MOVE_THRESHOLD = 13
-local STILL_THRESHOLD = 1
+-- Create a render target to store the above 4x4 Bayer slop
+local checkerRT2 = GetRenderTargetEx(
+	"_rt_rgp_ghost2",
+	4, 4,
+	RT_SIZE_NO_CHANGE,
+	MATERIAL_RT_DEPTH_NONE,
+	bit.bor(1, 256), -- TEXTUREFLAGS_POINTSAMPLE (1) + TEXTUREFLAGS_NOLOD (256)
+	0,
+	IMAGE_FORMAT_RGBA8888
+)
 
--- Opacity threshold: 8 out of 16 pixels = 50% opacity (adjust 1..15 as desired)
-local opacityThreshold = STILL_THRESHOLD
-local function initRT()
+local function initRT(checkerRT, threshold)
 	render.PushRenderTarget(checkerRT)
 	render.OverrideAlphaWriteEnable(true, true)
 	render.Clear(0, 0, 0, 0, false, false)
 
 	for y = 0, 3 do
 		for x = 0, 3 do
-			if bayer4x4[y + 1][x + 1] < opacityThreshold then
+			-- Opacity threshold: 8 out of 16 pixels = 50% opacity (adjust 1..15 as desired)
+			if bayer4x4[y + 1][x + 1] < threshold then
 				render.SetViewPort(x, y, 1, 1)
 				render.Clear(255, 255, 255, 255, false, false)
 			end
@@ -128,25 +148,35 @@ local function initRT()
 	render.OverrideAlphaWriteEnable(false, false)
 	render.PopRenderTarget()
 end
-initRT()
+
+local function initializeGhostScreens(threshold1, threshold2)
+	initRT(checkerRT1, threshold1)
+	initRT(checkerRT2, threshold2)
+end
+initializeGhostScreens(GHOST_STILL_THRESHOLD, ENTITY_STILL_THRESHOLD)
+
 
 ---@param theme Theme
 local function updateTheme(theme)
 	local gizmoTheme = MGR._themeProps
-	gizmoTheme.ghost = theme.entity.ghost:ToVector()
-	initRT()
+	gizmoTheme.preview = theme.entity.ghost:ToVector()
+	gizmoTheme.previewAlphaMoving = theme.entity.previewAlphaMoving
+	gizmoTheme.previewAlphaStatic = theme.entity.previewAlphaStatic
+	gizmoTheme.entityAlphaMoving = theme.entity.entityAlphaMoving
+	gizmoTheme.entityAlphaStatic = theme.entity.entityAlphaStatic
+	initializeGhostScreens(gizmoTheme.previewAlphaStatic, gizmoTheme.entityAlphaStatic)
 end
 hook.Add("RagdollPoser_Themes_Update", "Entity", updateTheme)
 
 local function preTransformOpacity()
-	opacityThreshold = MOVE_THRESHOLD
-	initRT()
+	local gizmoTheme = MGR._themeProps
+	initializeGhostScreens(gizmoTheme.previewAlphaMoving, gizmoTheme.entityAlphaMoving)
 end
 hook.Add("RagdollPoser_Gizmo_PreTransform", "Entity_PreTransformOpacity", preTransformOpacity)
 
 local function postTransformOpacity()
-	opacityThreshold = STILL_THRESHOLD
-	initRT()
+	local gizmoTheme = MGR._themeProps
+	initializeGhostScreens(gizmoTheme.previewAlphaStatic, gizmoTheme.entityAlphaStatic)
 end
 hook.Add("RagdollPoser_Gizmo_PostTransform", "Entity_PostTransformOpacity", postTransformOpacity)
 
@@ -159,18 +189,80 @@ local function selectModeOpacity(state)
 end
 hook.Add("RagdollPoser_Gizmo_SelectMode", "Entity_SelectModeOpacity", selectModeOpacity)
 
-local checkerMat = CreateMaterial("ghost_bayer4x4_mat", "UnlitGeneric", {
-	["$basetexture"] = checkerRT:GetName(),
+local checkerMat1 = CreateMaterial("ghost_bayer4x4_mat1", "UnlitGeneric", {
+	["$basetexture"] = checkerRT1:GetName(),
+	["$alphatest"] = 1,
+	["$alphatestreference"] = 0.5,
+})
+
+local checkerMat2 = CreateMaterial("ghost_bayer4x4_mat2", "UnlitGeneric", {
+	["$basetexture"] = checkerRT2:GetName(),
 	["$alphatest"] = 1,
 	["$alphatestreference"] = 0.5,
 })
 
 local texMatrix = Matrix()
 
----Display the entity
+local screenVector = Vector(ScrW() * 0.25, ScrH() * 0.25, 1)
+---Likely not compatible with other addons that enforce render override
+---@param self RGPEntity
+local function entityRenderOverride(self, flags)
+	if not RagdollPoser.Helpers.EquippedGameUI() or not IsValid(MGR.EntityToClient[self]) then
+		self.RenderOverride = nil
+		return
+	end
+
+	local isMoving = RagdollPoser.Gizmo:IsMoving() or RagdollPoser.Gizmo:IsOperating()
+	if halo.RenderedEntity() == self or not doGhost:GetBool() and isMoving then return end
+
+	-- 1. Map the 4x4 Bayer pattern 1:1 to screen pixels (w / 4, h / 4)
+	local w, h = ScrW(), ScrH()
+	screenVector[1] = w * 0.25
+	screenVector[2] = h * 0.25
+	texMatrix:Identity()
+	texMatrix:SetScale(screenVector)
+	checkerMat2:SetMatrix("$basetexturetransform", texMatrix)
+
+	render.SetStencilEnable(true)
+	render.ClearStencil()
+
+	-- Isolate on stencil bit 8 (0x08) so hover halos on bit 1 don't collide
+	render.SetStencilWriteMask(0x08)
+	render.SetStencilTestMask(0x08)
+	render.SetStencilReferenceValue(8)
+	render.SetStencilCompareFunction(STENCIL_ALWAYS)
+	render.SetStencilPassOperation(STENCIL_REPLACE)
+	render.SetStencilFailOperation(STENCIL_KEEP)
+	render.SetStencilZFailOperation(STENCIL_KEEP)
+
+	render.OverrideColorWriteEnable(true, false)
+	render.OverrideDepthEnable(true, false)
+
+	render.SetMaterial(checkerMat2)
+	render.DrawScreenQuadEx(0, 0, w, h)
+
+	render.OverrideDepthEnable(false, false)
+	render.OverrideColorWriteEnable(false, false)
+
+	-- 2. Draw ghost with softened contrast modulation to prevent strobing
+	render.SetStencilWriteMask(0x00)
+	render.SetStencilCompareFunction(STENCIL_EQUAL)
+	render.SetStencilPassOperation(STENCIL_KEEP)
+
+	-- Attempt to use any existing render overrides and make them transparent here
+	if self.rgp_oldRenderOverride and self.rgp_oldRenderOverride ~= entityRenderOverride then
+		self:rgp_oldRenderOverride(flags)
+	else
+		self:DrawModel(flags)
+	end
+
+	render.SetStencilEnable(false)
+end
+
+---Display the ghost entity
 ---@param self ClientEntity
-local function renderOverride(self, flags)
-	if RagdollPoser.Helpers.Equipped() then
+local function clientRenderOverride(self, flags)
+	if RagdollPoser.Helpers.EquippedGameUI() then
 		-- Draw the entity underneath the ghost
 		local entity = MGR.ClientToEntity[self]
 		local root = RagdollPoser.Helpers.GetAncestor(entity)
@@ -197,13 +289,16 @@ local function renderOverride(self, flags)
 				STUDIO_DRAWTRANSLUCENTSUBMODELS)
 
 			copyVisualsToClient(self, entity)
-			entity:DrawModel(flags)
+			local isMoving = RagdollPoser.Gizmo:IsMoving() or RagdollPoser.Gizmo:IsOperating()
+			if not doGhost:GetBool() and isMoving then return self:DrawModel(flags) end
 
 			-- 1. Map the 4x4 Bayer pattern 1:1 to screen pixels (w / 4, h / 4)
 			local w, h = ScrW(), ScrH()
+			screenVector[1] = w * 0.25
+			screenVector[2] = h * 0.25
 			texMatrix:Identity()
-			texMatrix:SetScale(Vector(w * 0.25, h * 0.25, 1))
-			checkerMat:SetMatrix("$basetexturetransform", texMatrix)
+			texMatrix:SetScale(screenVector)
+			checkerMat1:SetMatrix("$basetexturetransform", texMatrix)
 
 			render.SetStencilEnable(true)
 			render.ClearStencil()
@@ -220,7 +315,7 @@ local function renderOverride(self, flags)
 			render.OverrideColorWriteEnable(true, false)
 			render.OverrideDepthEnable(true, false)
 
-			render.SetMaterial(checkerMat)
+			render.SetMaterial(checkerMat1)
 			render.DrawScreenQuadEx(0, 0, w, h)
 
 			render.OverrideDepthEnable(false, false)
@@ -231,7 +326,9 @@ local function renderOverride(self, flags)
 			render.SetStencilCompareFunction(STENCIL_EQUAL)
 			render.SetStencilPassOperation(STENCIL_KEEP)
 
-			render.SetColorModulation(MGR._themeProps.ghost:Unpack())
+			local r, g, b = MGR._themeProps.preview:Unpack()
+			local er, eg, eb = entity:GetColor():ToVector():Unpack()
+			render.SetColorModulation(r * er, g * eg, b * eb)
 			cam.IgnoreZ(xray:GetBool())
 			self:DrawModel(transparentFlags)
 			cam.IgnoreZ(false)
@@ -373,7 +470,9 @@ function MGR:CreateEntities()
 		client:InvalidateBoneCache()
 		client:Spawn()
 
-		client.RenderOverride = renderOverride
+		entity.rgp_oldRenderOverride = entity.RenderOverride
+		entity.RenderOverride = entityRenderOverride
+		client.RenderOverride = clientRenderOverride
 		client:SetPos(entity:GetPos())
 
 		self.ClientToEntity[client] = entity

@@ -624,7 +624,7 @@ local function onLeftClickUp(x, y, tr)
 		end
 		MGR:SelectArea(selectType:GetInt(), MGR._dragX, MGR._dragY, x, y, MGR.polygonPoints)
 		if #selectionBuffer >= 2 then
-			MGR:SelectGroup(selectionBuffer)
+			MGR:SelectGroup(selectionBuffer, input.IsShiftDown())
 		end
 		MGR:EndDrag()
 	end

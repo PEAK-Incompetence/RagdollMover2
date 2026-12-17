@@ -309,6 +309,23 @@ if CLIENT then
 			and tool:GetMode() == RagdollPoser.Mode
 	end
 
+	---[CLIENT]
+	---
+	---Check if the player has the RagdollPoser tool equipped
+	---
+	---@return boolean toolEquipped
+	function MGR.EquippedGameUI()
+		local pl = LocalPlayer()
+		local weap = pl:GetActiveWeapon()
+		local tool = getTool(pl)
+		---@cast tool TOOL
+		return
+			IsValid(weap)
+			and weap:GetClass() == "gmod_tool"
+			and tool
+			and tool:GetMode() == RagdollPoser.Mode
+	end
+
 	---Get a nicely formatted model name
 	---@param entity Entity
 	---@return string

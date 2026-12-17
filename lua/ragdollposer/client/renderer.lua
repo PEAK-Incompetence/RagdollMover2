@@ -297,7 +297,7 @@ function MGR:DrawBoneNames()
     local midw, midh = ScrW() / 2, ScrH() / 2
     local meanNameLength = 0
     -- Assume default font is about this wide
-    local fontWidth = 7.5 * FLOAT_1DIVIDE540 * midh
+    local fontWidth = 10 * FLOAT_1DIVIDE540 * midh
     if fontWidth < 6.5 then
         fontWidth = 6.5
     end
@@ -306,11 +306,13 @@ function MGR:DrawBoneNames()
         if isentity(entry) then
             ---@cast entry Entity
             targetEntity = entry
+            meanNameLength = meanNameLength + #targetEntity:GetModel() * fontWidth * 1.1
         elseif IsValid(targetEntity) then
             ---@cast entry integer
             meanNameLength = meanNameLength + #targetEntity:GetBoneName(entry) * fontWidth
         end
     end
+    meanNameLength = meanNameLength / #mouseHovered
 
     local j = 0
     for i = 1, #mouseHovered do
@@ -446,9 +448,9 @@ function MGR:DrawTraced()
     end
 end
 
--- ---@param gizmoParent RagdollPoser.GizmoMake sure you are in the
--- 3D rendering context
+---@param gizmoParent RagdollPoser.Gizmo
 function MGR:DrawGizmo(gizmoParent)
+    -- Make sure you are in the 3D rendering context
     RagdollPoser.Constraints:Draw()
     if not gizmoParent:IsEnabled() then
         return

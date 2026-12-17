@@ -1336,6 +1336,11 @@ local function openConstraintBrowser(MGR)
 				local result, msg = RagdollPoser.File:LoadConstraintPreset(entity, selectedPath,
 					RagdollPoser.File.ConstraintLoadType.Replace,
 					check:GetChecked(), loadCallback)
+				if result then
+					RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.File)
+				else
+					RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.ConstraintLoadError)
+				end
 			end
 		end
 
@@ -1388,6 +1393,9 @@ local function openConstraintBrowser(MGR)
 					local result, msg = RagdollPoser.File:SaveConstraintPreset(constraints, targetPath)
 					if result then
 						fileBrowser:SetCurrentFolder(fileBrowser:GetCurrentFolder())
+						RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.File)
+					else
+						RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.ConstraintSaveError)
 					end
 				end
 			end
@@ -1541,6 +1549,8 @@ function MGR:BuildCPanel(cpanel)
 	drawSelected:SetTooltip("#tool.ragdollposer.drawselected.tooltip")
 	local static = misc:CheckBox("#tool.ragdollposer.static", "ragdollposer_static")
 	static:SetTooltip("#tool.ragdollposer.static.tooltip")
+	local doGhost = misc:CheckBox("#tool.ragdollposer.doghost", "ragdollposer_do_ghost")
+	doGhost:SetTooltip("#tool.ragdollposer.doghost.tooltip")
 	local xray = misc:CheckBox("#tool.ragdollposer.xray", "ragdollposer_xray")
 	xray:SetTooltip("#tool.ragdollposer.xray.tooltip")
 	local xraySelection = misc:CheckBox("#tool.ragdollposer.xray.selection", "ragdollposer_xray_selection")
@@ -2305,9 +2315,14 @@ function MGR:ConstructSubtitleUI(cPanel)
 	end
 
 	function ctrlPresets:QuickSaveInternal(text)
-		RagdollPoser.File:SaveSubtitles(text, currentSubtitles)
-		RunConsoleCommand(subtitleConVar:GetName(), text)
-		updatePresets()
+		local success, msg = RagdollPoser.File:SaveSubtitles(text, currentSubtitles)
+		if success then
+			RunConsoleCommand(subtitleConVar:GetName(), text)
+			updatePresets()
+			RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.File)
+		else
+			RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.GenericLoadError)
+		end
 	end
 
 	function ctrlPresets:QuickSavePreset()

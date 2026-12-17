@@ -14,6 +14,7 @@ local function updateTheme(cvar, old, new)
 	MGR:Init()
 	MGR:UpdateTheme()
 end
+cvars.RemoveChangeCallback("ragdollposer_theme", "ragdollposer_theme_callback")
 cvars.AddChangeCallback("ragdollposer_theme", updateTheme, "ragdollposer_theme_callback")
 
 local function isUpper(char)
@@ -65,6 +66,12 @@ local default = {
 	},
 	entity = {
 		ghost = Color(217, 217, 217),
+		-- Unlike the usual values of 255, the bayer matrices accept
+		-- values between 0 to 16 as alpha
+		previewAlphaMoving = 15,
+		previewAlphaStatic = 8,
+		entityAlphaMoving = 4,
+		entityAlphaStatic = 16,
 	},
 	constraints = {
 		ikLine = Color(0, 220, 255),
@@ -78,10 +85,12 @@ local default = {
 MGR.theme = table.Copy(default)
 
 local function validateThemeData(themeData)
-	for category, colorSet in pairs(themeData) do
-		for name, color in pairs(colorSet) do
-			if istable(color) and color.r then
-				colorSet[name] = setmetatable(color, COLOR)
+	for category, colorSet in pairs(default) do
+		for name, value in pairs(colorSet) do
+			local themeValue = themeData[category][name] or value
+			themeData[category][name] = themeValue
+			if istable(themeValue) and themeValue.r then
+				themeData[category][name] = setmetatable(themeValue, COLOR)
 			end
 		end
 	end
@@ -93,12 +102,16 @@ function MGR:Init()
 	if theme ~= "default" then
 		-- TODO: If RagdollPoser.File doesn't load first, we might have to consider renaming it
 		-- to something else
-		local themeData = RagdollPoser.File:LoadTheme(theme)
+		local themeData, msg = RagdollPoser.File:LoadTheme(theme)
 		if themeData then
 			validateThemeData(themeData)
 			self.theme = themeData
+			RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.File)
+		else
+			RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.GenericSaveError)
 		end
 	end
+	hook.Run("RagdollPoser_Themes_RefreshUI")
 end
 
 function MGR:UpdateTheme()
@@ -109,12 +122,8 @@ function MGR:GetCurrentTheme()
 	return table.Copy(self.theme)
 end
 
-RagdollPoser.Themes = MGR
-
-MGR:Init()
-MGR:UpdateTheme()
-
 -- TODO: Do away with the preset editor and use our own. UI should be similar to the constraint presets
+---@param cPanel ControlPanel
 function MGR:ConstructUI(cPanel)
 	---@class ThemeColorPresets: ControlPresets
 	local ctrlPresets = cPanel:ToolPresets("ragdollposer_themes", {
@@ -141,7 +150,6 @@ function MGR:ConstructUI(cPanel)
 	-- Modify the existing theme and stuff
 	cPanel:Help("#tool.ragdollposer.themes.help")
 
-	local themeColors = MGR:GetCurrentTheme()
 	local colorList = vgui.Create("DListView", cPanel)
 	cPanel:AddItem(colorList)
 	colorList:SizeTo(-1, 300, 0)
@@ -149,17 +157,31 @@ function MGR:ConstructUI(cPanel)
 	colorList:AddColumn("#tool.ragdollposer.themes.name")
 	colorList:AddColumn("#tool.ragdollposer.themes.category")
 
+	local slider
 	local colorPicker
 	---@type ThemeColorLine
 	local selected
 	---@type ThemeColorLine[]
 	local selectedList = {}
+
+	local function checkSelection()
+		for _, line in ipairs(selectedList) do
+			if line.value then
+				slider:SetEnabled(IsValid(line))
+				slider:SetDark(true)
+			elseif line.color then
+				colorPicker:SetEnabled(true)
+			end
+		end
+	end
+
 	local function refreshColors()
 		colorList:Clear()
+		local themeColors = MGR:GetCurrentTheme()
 		for category, colorSet in SortedPairs(themeColors) do
 			for name, color in SortedPairs(colorSet) do
+				local niceColorName = niceName(name)
 				if IsColor(color) then
-					local niceColorName = niceName(name)
 					---@class ThemeColorLine: DListView_Line
 					local colorButton = colorList:AddLine(niceColorName, niceName(language.GetPhrase(category)))
 					colorButton.color = color
@@ -182,6 +204,37 @@ function MGR:ConstructUI(cPanel)
 							colorPicker.Mixer:SetColor(self.color)
 							colorPicker:SetLabel(niceColorName)
 						end
+						if slider then
+							slider:SetEnabled(false)
+						end
+						checkSelection()
+					end
+				elseif tonumber(color) then
+					---@cast color number
+					local numberButton = colorList:AddLine(niceColorName, niceName(language.GetPhrase(category)))
+					numberButton.value = color
+					numberButton.category = category
+					numberButton.name = name
+
+					function numberButton:OnSelect()
+						if colorPicker then
+							colorPicker:SetEnabled(false)
+						end
+						if slider then
+							selected = self
+							selectedList = colorList:GetSelected()
+							slider:SetEnabled(IsValid(self))
+							slider:SetDark(true)
+							slider:SetValue(self.value)
+							slider:SetText(niceColorName)
+
+							if string.find(string.lower(self.name), "alpha") then
+								slider:SetMinMax(0, 16)
+							elseif string.find(string.lower(self.name), "width") then
+								slider:SetMinMax(0, 2)
+							end
+						end
+						checkSelection()
 					end
 				end
 			end
@@ -193,13 +246,31 @@ function MGR:ConstructUI(cPanel)
 	colorPicker = cPanel:ColorPicker("")
 	colorPicker:SetEnabled(IsValid(selected))
 
+	slider = cPanel:NumSlider("", nil, 0, 16, 0)
+	slider:SetEnabled(IsValid(selected))
+
 	function colorPicker.Mixer:ValueChanged(newColor)
 		newColor = setmetatable(newColor, COLOR)
 		for _, selected in ipairs(selectedList) do
+			if selected.color then
+				selected.color = newColor
+			end
 			local category, name = selected and selected.category, selected and selected.name
-			selected.color = newColor
 			if category and name and MGR.theme[category] and MGR.theme[category][name] then
 				MGR.theme[category][name] = newColor
+			end
+		end
+		MGR:UpdateTheme()
+	end
+
+	function slider:OnValueChanged(newValue)
+		for _, selected in ipairs(selectedList) do
+			if selected.value then
+				selected.value = newValue
+			end
+			local category, name = selected and selected.category, selected and selected.name
+			if category and name and MGR.theme[category] and MGR.theme[category][name] then
+				MGR.theme[category][name] = newValue
 			end
 		end
 		MGR:UpdateTheme()
@@ -219,8 +290,14 @@ function MGR:ConstructUI(cPanel)
 	end
 
 	function ctrlPresets:QuickSaveInternal(text)
-		RagdollPoser.File:SaveTheme(text, MGR.theme)
-		RunConsoleCommand("ragdollposer_theme", text)
+		local success, msg = RagdollPoser.File:SaveTheme(text, MGR.theme)
+		if success then
+			RunConsoleCommand("ragdollposer_theme", text)
+			RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.File)
+			updatePresets()
+		else
+			RagdollPoser.Notifier:Notify(msg, RagdollPoser.Notifier.Contexts.GenericSaveError)
+		end
 	end
 
 	function ctrlPresets:QuickSavePreset()
@@ -240,4 +317,14 @@ function MGR:ConstructUI(cPanel)
 			self:QuickSaveInternal(text)
 		end)
 	end
+
+	hook.Remove("RagdollPoser_Themes_RefreshUI", "RefreshUI")
+	hook.Add("RagdollPoser_Themes_RefreshUI", "RefreshUI", function()
+		refreshColors()
+	end)
 end
+
+RagdollPoser.Themes = MGR
+
+MGR:Init()
+MGR:UpdateTheme()

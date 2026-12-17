@@ -40,6 +40,13 @@ MGR.GenericSaveError = {
     SaveFailedError = 3,
 }
 
+MGR.Notifications = {
+    SaveSuccess = 0,
+    LoadSuccess = 1,
+    ConstraintSaveSuccess = 2,
+    ConstraintLoadSuccess = 3,
+}
+
 MGR.ConstraintTypeLoad = table.Flip(MGR.ConstraintLoadType)
 ---@param constraints NetworkedConstraint[]
 local function getConstraintBatch(constraints)
@@ -102,7 +109,7 @@ function MGR:LoadConstraintPreset(selected, path, loadType, targetSelected, load
         else
             doLoad()
         end
-        return true
+        return true, self.Notifications.ConstraintLoadSuccess
     else
         return false, self.ConstraintLoadError.InvalidError
     end
@@ -127,7 +134,7 @@ function MGR:SaveConstraintPreset(constraints, path)
     end
 
     local json = util.TableToJSON(serialized, true)
-    local code = 0
+    local code = MGR.Notifications.ConstraintSaveSuccess
     local saveOperation = false
     if json then
         saveOperation = file.Write(path, json)
@@ -157,7 +164,7 @@ function MGR:LoadTheme(themeName)
     if not themeData.gizmo or not themeData.constraints or not themeData.entity then
         return false, MGR.GenericLoadError.InvalidError
     end
-    return themeData
+    return themeData, MGR.Notifications.LoadSuccess
 end
 
 ---@param themeName string
@@ -172,7 +179,7 @@ function MGR:SaveTheme(themeName, themeData)
     if not result then
         return false, self.GenericSaveError.SaveFailedError
     end
-    return true
+    return true, MGR.Notifications.SaveSuccess
 end
 
 function MGR:GetThemes()
@@ -195,7 +202,7 @@ function MGR:LoadSubtitles(subtitleName)
     if not subtitles[1] then
         return false, MGR.GenericLoadError.InvalidError
     end
-    return subtitles
+    return subtitles, self.Notifications.LoadSuccess
 end
 
 ---@param subtitleName string
@@ -210,7 +217,7 @@ function MGR:SaveSubtitles(subtitleName, subtitleData)
     if not result then
         return false, self.GenericSaveError.SaveFailedError
     end
-    return true
+    return true, self.Notifications.SaveSuccess
 end
 
 function MGR:GetSubtitles()

@@ -1545,6 +1545,7 @@ local function selected(selection)
 	RagdollPoser.Selection:SetEnabled(false)
 	MGR:OnModeChanged(MGR._mode)
 	RagdollPoser.Renderer:ResetHovered()
+	hook.Run("RagdollPoser_Gizmo_SelectMode", RagdollPoser.Selection:GetEnabled())
 	rootResetBone = {}
 end
 hook.Add("RagdollPoser_Selection_Selected", "Gizmo", selected)

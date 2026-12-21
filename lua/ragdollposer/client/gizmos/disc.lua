@@ -1,8 +1,7 @@
----@module "gizmo/base"
 ---@class GizmoDisc: GizmoBase
 ---@field _direction Vector canonical axis with respect to the world
 ---@field _axis Vector axis determined by orientation mode
----@field _color Color
+---@field _color Vector
 ---@field _facesUs boolean
 local disc = include("base.lua")
 ---@module "quaternion"
@@ -103,7 +102,11 @@ local YELLOW = Color(255, 255, 0)
 ---@param props GizmoProps
 ---@param selected boolean
 function disc:Draw(props, selected)
-	local color = selected and YELLOW or self._color
+	if props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		self:UpdateOrientation(props.orientation, props)
+	end
+
+	local color = selected and YELLOW or self._color:ToColor()
 	local eyePos, eyeVec, eyeAng = RagdollPoser.View:GetView()
 
 	local mat = not self._facesUs and props.partial and discMaterialPartial or discMaterial
@@ -117,7 +120,7 @@ function disc:Draw(props, selected)
 
 	drawQuad(mat, color, props.finalPos, self._axis, discScale * props.scale, props.width)
 	if RagdollPoser.Gizmo:IsMoving() then
-		render.DrawLine(props.finalPos - self._axis * 1000, props.finalPos + self._axis * 1000, self._color:ToColor(),
+		render.DrawLine(props.finalPos - self._axis * 1000, props.finalPos + self._axis * 1000, color,
 			true)
 	end
 end
@@ -180,6 +183,9 @@ end
 function disc:UpdateOrientation(orientation, props)
 	if orientation == RagdollPoser.Gizmo.Orientation.Local then
 		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, props.ang)
+	elseif orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos, eyeVec, eyeAng = RagdollPoser.View:GetView()
+		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, (props.finalPos - eyePos):Angle())
 	else
 		self._axis:Set(self._direction)
 	end
@@ -405,14 +411,14 @@ local function initialize(v)
 	if v then
 		base._direction = v
 		base._axis = v
-		base._color = v:ToColor()
+		base._color = v:ToColor():ToVector()
 		-- RagdollPoser.Log("Set rotation axis to ", v)
 	else
 		base._facesUs = true
 		local eyePos, eyeVec, eyeAng = RagdollPoser.View:GetView()
 		base._direction = -eyeAng:Forward()
 		base._axis = -eyeAng:Forward()
-		base._color = Color(192, 192, 192, 255)
+		base._color = Color(192, 192, 192, 255):ToVector()
 	end
 	if RagdollPoser.Themes then
 		base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())

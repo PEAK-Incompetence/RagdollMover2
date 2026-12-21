@@ -2,7 +2,6 @@
 -- oriented along its side while always facing us (beam). We'll use a
 -- erode / dilate shader algorithm to shrink and grow the arrow.
 
----@module "gizmo/base"
 ---@class GizmoSideScale: GizmoBase
 ---@field _axis Vector
 ---@field _direction Vector
@@ -85,7 +84,13 @@ function sidescale:Intersect(eyepos, direction, props)
 	render.SetColorMaterialIgnoreZ()
 
 	local scale = props.scale
-	local angle = props.orientation == RagdollPoser.Gizmo.Orientation.Local and props.ang or angle_zero
+	local angle = angle_zero
+	if props.orientation == RagdollPoser.Gizmo.Orientation.Local then
+		angle = props.ang
+	elseif props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos = RagdollPoser.View:GetView()
+		angle = (props.finalPos - eyePos):Angle()
+	end
 
 	local right = self.right
 	local up = self.up
@@ -126,6 +131,15 @@ function sidescale:UpdateOrientation(orientation, props)
 		self.forward = LocalToWorld(self.forward, angle_zero, vector_origin, props.ang)
 		self.right = LocalToWorld(self.right, angle_zero, vector_origin, props.ang)
 		self.up = LocalToWorld(self.up, angle_zero, vector_origin, props.ang)
+	elseif orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos = RagdollPoser.View:GetView()
+		local ang = (props.finalPos - eyePos):Angle()
+		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, ang)
+		-- assume self._axis is Vector(1, 0, 0)
+		-- one of these will end up zeroing out
+		self.forward = LocalToWorld(self.forward, angle_zero, vector_origin, ang)
+		self.right = LocalToWorld(self.right, angle_zero, vector_origin, ang)
+		self.up = LocalToWorld(self.up, angle_zero, vector_origin, ang)
 	else
 		self._axis:Set(self._direction)
 	end

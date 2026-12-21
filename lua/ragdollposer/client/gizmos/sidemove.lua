@@ -4,7 +4,6 @@
 
 local VECTOR_ONE = RagdollPoser.Constants.VECTOR_ONE
 
----@module "gizmo/base"
 ---@class GizmoSideMove: GizmoBase
 ---@field _axis Vector
 ---@field _direction Vector
@@ -29,7 +28,11 @@ local angleMatrix = Matrix()
 ---@param props GizmoProps
 ---@param selected boolean
 function sidemove:Draw(props, selected)
-	local color = selected and YELLOW or self._color
+	if props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		self:UpdateOrientation(props.orientation, props)
+	end
+
+	local color = selected and YELLOW or self._color:ToColor()
 	local scale = props.scale
 
 	local right = self.right
@@ -84,7 +87,13 @@ function sidemove:Intersect(eyepos, direction, props)
 	render.SetColorMaterialIgnoreZ()
 
 	local scale = props.scale
-	local angle = props.orientation == RagdollPoser.Gizmo.Orientation.Local and props.ang or angle_zero
+	local angle = angle_zero
+	if props.orientation == RagdollPoser.Gizmo.Orientation.Local then
+		angle = props.ang
+	elseif props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos = RagdollPoser.View:GetView()
+		angle = (props.finalPos - eyePos):Angle()
+	end
 
 	local right = self.right
 	local up = self.up
@@ -125,6 +134,15 @@ function sidemove:UpdateOrientation(orientation, props)
 		self.forward = LocalToWorld(self.forward, angle_zero, vector_origin, props.ang)
 		self.right = LocalToWorld(self.right, angle_zero, vector_origin, props.ang)
 		self.up = LocalToWorld(self.up, angle_zero, vector_origin, props.ang)
+	elseif orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos = RagdollPoser.View:GetView()
+		local ang = (props.finalPos - eyePos):Angle()
+		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, ang)
+		-- assume self._axis is Vector(1, 0, 0)
+		-- one of these will end up zeroing out
+		self.forward = LocalToWorld(self.forward, angle_zero, vector_origin, ang)
+		self.right = LocalToWorld(self.right, angle_zero, vector_origin, ang)
+		self.up = LocalToWorld(self.up, angle_zero, vector_origin, ang)
 	else
 		self._axis:Set(self._direction)
 	end
@@ -264,7 +282,7 @@ function sidemove:UpdateTheme(theme)
 	local xyz = { 'x', 'y', 'z' }
 	for _, comp in ipairs(xyz) do
 		if self._direction[comp] > 0 then
-			self._color = theme.gizmo[comp]
+			self._color = theme.gizmo[comp]:ToVector()
 			break
 		end
 	end
@@ -280,7 +298,7 @@ local function initialize(direction)
 		-- if X is our normal, then we control the YZ plane
 		base._direction = direction
 		base._axis = direction
-		local color = direction:ToColor()
+		local color = direction:ToColor():ToVector()
 		base._color = color
 		if RagdollPoser.Themes then
 			base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())

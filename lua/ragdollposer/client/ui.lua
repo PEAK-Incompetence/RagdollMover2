@@ -1462,7 +1462,14 @@ function MGR:BuildCPanel(cpanel)
 	-- end
 
 	local gizmoCategory = makeCategory(cpanel, language.GetPhrase("#tool.ragdollposer.gizmo"), "ControlPanel")
-	gizmoCategory:CheckBox("#tool.ragdollposer.local", "ragdollposer_local")
+	local orientationCombo = gizmoCategory:ComboBox("#tool.ragdollposer.orientation", "ragdollposer_local")
+	orientationCombo:AddChoice("#tool.ragdollposer.orientation.world", RagdollPoser.Gizmo.Orientation.World, nil,
+		"icon16/world.png")
+	orientationCombo:AddChoice("#tool.ragdollposer.orientation.local", RagdollPoser.Gizmo.Orientation.Local, nil,
+		"icon16/brick.png")
+	orientationCombo:AddChoice("#tool.ragdollposer.orientation.view", RagdollPoser.Gizmo.Orientation.View, nil,
+		"icon16/eye.png")
+
 	gizmoCategory
 		:CheckBox("#tool.ragdollposer.partial", "ragdollposer_partial")
 		:SetTooltip("#tool.ragdollposer.partial.tooltip")
@@ -1634,8 +1641,10 @@ function MGR:BuildCPanel(cpanel)
 	preciseBoneManip:SetExpanded(false)
 
 	local selectionCombo = boneManip:ComboBox("#tool.ragdollposer.selection.type", "ragdollposer_selection_type")
-	selectionCombo:AddChoice("#tool.ragdollposer.selection.type.box", RagdollPoser.Selection.Type.Box)
-	selectionCombo:AddChoice("#tool.ragdollposer.selection.type.draw", RagdollPoser.Selection.Type.Draw)
+	selectionCombo:AddChoice("#tool.ragdollposer.selection.type.box", RagdollPoser.Selection.Type.Box, nil,
+		"icon16/shape_handles.png")
+	selectionCombo:AddChoice("#tool.ragdollposer.selection.type.draw", RagdollPoser.Selection.Type.Draw, nil,
+		"icon16/pencil.png")
 
 	boneManip:CheckBox("#tool.ragdollposer.mirror", "ragdollposer_mirror")
 	local mirrorCombo = boneManip:ComboBox("#tool.ragdollposer.mirror.axis", "ragdollposer_mirror_axis")

@@ -4,11 +4,10 @@
 
 local VECTOR_ONE = RagdollPoser.Constants.VECTOR_ONE
 
----@module "gizmo/base"
 ---@class GizmoArrow: GizmoBase
 ---@field _direction Vector
 ---@field _axis Vector
----@field _color Color
+---@field _color Vector
 local arrow = include("base.lua")
 
 local dxLevel = render.GetDXLevel()
@@ -46,7 +45,14 @@ function arrow:Intersect(eyepos, direction, props)
 	local min = tempMin + (boxThickness - 1) * right:Dot(tempMin) * right + (boxThickness - 1) * up:Dot(tempMin) * up
 	local max = tempMax + (boxThickness - 1) * right:Dot(tempMax) * right + (boxThickness - 1) * up:Dot(tempMax) * up
 
-	local angle = props.orientation == RagdollPoser.Gizmo.Orientation.Local and props.ang or angle_zero
+	local angle = angle_zero
+	if props.orientation == RagdollPoser.Gizmo.Orientation.Local then
+		angle = props.ang
+	elseif props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos, _, eyeAng = RagdollPoser.View:GetView()
+		angle = (props.finalPos - eyePos):Angle()
+	end
+
 	if developer:GetBool() then
 		render.DrawBox(
 			props.finalPos,
@@ -74,6 +80,10 @@ local YELLOW = Color(255, 255, 0)
 ---@param props GizmoProps
 ---@param selected boolean
 function arrow:Draw(props, selected)
+	if props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		self:UpdateOrientation(props.orientation, props)
+	end
+
 	local mat = arrowMaterial
 	local color = selected and YELLOW or self._color
 
@@ -192,6 +202,9 @@ end
 function arrow:UpdateOrientation(orientation, props)
 	if orientation == RagdollPoser.Gizmo.Orientation.Local then
 		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, props.ang)
+	elseif orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos, eyeVec, eyeAng = RagdollPoser.View:GetView()
+		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, (props.finalPos - eyePos):Angle())
 	else
 		self._axis:Set(self._direction)
 	end
@@ -296,7 +309,7 @@ local function initialize(direction)
 	if direction then
 		base._direction = direction
 		base._axis = direction
-		base._color = direction:ToColor()
+		base._color = direction:ToColor():ToVector()
 		if RagdollPoser.Themes then
 			base:UpdateTheme(RagdollPoser.Themes:GetCurrentTheme())
 		end

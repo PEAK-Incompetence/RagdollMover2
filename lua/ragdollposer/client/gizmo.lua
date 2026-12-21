@@ -181,6 +181,7 @@ end
 MGR.Orientation = {
 	World = 0, -- no orientation
 	Local = 1, -- oriented to bone
+	View = 2, -- oriented to view
 }
 
 ---@alias GizmoMode integer
@@ -1748,10 +1749,7 @@ convarUpdater("ragdollposer_partial", function(_, old, new)
 end)
 
 convarUpdater("ragdollposer_local", function(_, old, new)
-	new = tonumber(new)
-	local newOrientation = Either(tobool(new), MGR.Orientation.Local, MGR.Orientation.World)
-
-	MGR._gizmoProps.orientation = newOrientation
+	MGR._gizmoProps.orientation = tonumber(new)
 	MGR:UpdateOrientation()
 end)
 

@@ -2,7 +2,6 @@
 ---The other weird optimizations against garbage-collection were done by me
 ---It works well.
 
----@module "gizmo/base"
 ---@class GizmoScale: GizmoBase
 ---@field _direction Vector
 ---@field _axis Vector
@@ -37,7 +36,13 @@ function scale:Intersect(eyepos, direction, props)
 	render.SetColorMaterialIgnoreZ()
 	local scale = props.scale
 
-	local angle = props.orientation == RagdollPoser.Gizmo.Orientation.Local and props.ang or angle_zero
+	local angle = angle_zero
+	if props.orientation == RagdollPoser.Gizmo.Orientation.Local then
+		angle = props.ang
+	elseif props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos = RagdollPoser.View:GetView()
+		angle = (props.finalPos - eyePos):Angle()
+	end
 	if developer:GetBool() then
 		render.DrawBox(
 			props.finalPos,
@@ -65,6 +70,10 @@ local YELLOW = Color(255, 255, 0)
 ---@param props GizmoProps
 ---@param selected boolean
 function scale:Draw(props, selected)
+	if props.orientation == RagdollPoser.Gizmo.Orientation.View then
+		self:UpdateOrientation(props.orientation, props)
+	end
+
 	local mat = scaleMaterial
 	local color = selected and YELLOW or self._color
 
@@ -202,6 +211,9 @@ end
 function scale:UpdateOrientation(orientation, props)
 	if orientation == RagdollPoser.Gizmo.Orientation.Local then
 		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, props.ang)
+	elseif orientation == RagdollPoser.Gizmo.Orientation.View then
+		local eyePos = RagdollPoser.View:GetView()
+		self._axis = LocalToWorld(self._direction, angle_zero, vector_origin, (props.finalPos - eyePos):Angle())
 	else
 		self._axis:Set(self._direction)
 	end

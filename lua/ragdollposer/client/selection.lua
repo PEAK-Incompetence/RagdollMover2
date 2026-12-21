@@ -692,4 +692,8 @@ hook.Add("RagdollPoser_UI_Bone_Show", "Selection", function(boneCategory)
 	MGR._filter = RagdollPoser.UI:CategoryToType(boneCategory)
 end)
 
+hook.Add("RagdollPoser_Gizmo_SelectMode", "DisableDrag", function(boneCategory)
+	MGR:EndDrag()
+end)
+
 RagdollPoser.Selection = MGR

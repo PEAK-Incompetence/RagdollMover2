@@ -23,6 +23,7 @@ MGR.ModelBones = MGR.ModelBones or {}
 function MGR:GetPose(client, selectedBone, doDescendants)
 	local model = client:GetModel()
 	local pose = { [model] = {} }
+	---@param bone integer
 	local function recurseDescendants(bone)
 		pose[model][bone] = client:GetBoneMatrix(bone)
 		local children = client:GetChildBones(bone)
@@ -45,9 +46,9 @@ function MGR:GetSelectedPose(selection)
 		---@cast bone integer
 		---@cast client ClientEntity
 		local entity = RagdollPoser.Entity:GetEntityFromClient(client)
-
-		pose[entity] = pose[entity] or {}
-		pose[entity][bone] = client:GetBoneMatrix(bone)
+		local model = entity:GetModel()
+		pose[model] = pose[model] or {}
+		pose[model][bone] = client:GetBoneMatrix(bone)
 	end
 	return pose
 end
@@ -165,7 +166,7 @@ local function mirrorPoseDelta(sourceMatrix, sourceDefaultMatrix, targetDefaultM
 end
 
 ---@param selection Selection
----@param pose table<Entity, VMatrix[]>
+---@param pose table<string, VMatrix[]>
 ---@param doMirrored boolean
 function MGR:ApplyPose(selection, pose, doMirrored)
 	local mirrorAxis = RagdollPoser.Gizmo._mirrorAxis and RagdollPoser.Gizmo._mirrorAxis + 1 or 1

@@ -1262,6 +1262,7 @@ local function sendSubPose(selection)
 
 	RagdollPoser.Networking.SendSubPose()
 	net.WriteUInt(#entities, RagdollPoser.Constants.MAX_EDICT_BITS)
+	net.WriteBool(GetConVar("ragdollposer_stretch"):GetBool())
 	for _, entity in ipairs(entities) do
 		RagdollPoser.ClientTransformer:SendTransform(entity, bones[entity])
 	end

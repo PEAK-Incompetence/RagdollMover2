@@ -27,6 +27,7 @@ TOOL.ClientConVar["drawselected"] = 0
 TOOL.ClientConVar["children_scale"] = 1
 TOOL.ClientConVar["children_move"] = 1
 TOOL.ClientConVar["children_rotate"] = 1
+TOOL.ClientConVar["stretch"] = 0
 
 --Thing from legacy so we can get (Advanced) Camera support
 ---@param pl Player
@@ -46,7 +47,6 @@ local function EyePosAng(pl, viewent)
 	local lookang = pl:GetAimVector():Angle()
 	return eyepos, lookang
 end
-
 
 ---@param tr TraceResult
 function TOOL:LeftClick(tr)

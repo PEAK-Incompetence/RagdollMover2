@@ -81,8 +81,64 @@ local function restoreDuplicatedConstraintReferences(constraints, entity, create
 	end
 end
 
+local function fallbackSetStretch(ply, ent, data)
+	local stretch = data[1]
+
+	-- ouch my knobs
+	ent:SetSaveValue("m_ragdoll.allowStretch", stretch)
+	local sf = ent:GetSaveTable().spawnflags or 0
+	sf = stretch and bit.bor(sf, 32768) or bit.band(sf, bit.bnot(32768))
+	ent:SetKeyValue("spawnflags", sf)
+	-- Prioritize the ragdoll stretch modifier if it exists. That way, we don't doubly
+	-- apply stretch
+	duplicator.ClearEntityModifier(ent, "RagdollPoser_Stretch")
+	if duplicator.EntityModifiers["ragdoll_stretch"] then
+		duplicator.StoreEntityModifier(ent, "ragdoll_stretch", { stretch })
+	else
+		duplicator.StoreEntityModifier(ent, "RagdollPoser_Stretch", { stretch })
+	end
+end
+duplicator.RegisterEntityModifier("RagdollPoser_Stretch", fallbackSetStretch)
+
+local function fallbackSetWeight(ply, ent, data)
+	if not IsValid(ent) or not ent:GetClass() == "prop_physics" or not ent:GetClass() == "prop_ragdoll" then return false end
+
+	if not ent.RagdollWeightData then ent.RagdollWeightData = {} end
+
+	-- TODO: Maybe adapt this to use bone names instead of bone ids. Coordinate this
+	-- with Ragdoll Weight to adopt those soon
+	for boneid, weight in pairs(data) do
+		ent.RagdollWeightData[boneid] = weight
+		ent:GetPhysicsObjectNum(boneid):SetMass(weight)
+	end
+
+	-- Prioritize the ragdoll weight modifier if it exists. That way, we don't doubly
+	-- apply weight
+	duplicator.ClearEntityModifier(ent, "RagdollPoser_Weight")
+	if duplicator.EntityModifiers["ragdoll_weight_stuff"] then
+		duplicator.ClearEntityModifier(ent, "ragdoll_weight_stuff")
+		duplicator.StoreEntityModifier(ent, "ragdoll_weight_stuff", data)
+	else
+		duplicator.StoreEntityModifier(ent, "RagdollPoser_Weight", data)
+	end
+end
+duplicator.RegisterEntityModifier("RagdollPoser_Weight", fallbackSetWeight)
+
+
 local function sendSubPose(len, ply)
 	local entityCount = net.ReadUInt(RagdollPoser.Constants.MAX_EDICT_BITS)
+	local stretchEnabled = net.ReadBool()
+	-- If one of the addons are installed, then those alone won't make up for proper unlimited stretching:
+	-- one of them allows stretching, and another one unlocks the stretch limits.
+	local stretchWeightInstalled = duplicator.EntityModifiers["ragdoll_stretch"] and
+		duplicator.EntityModifiers["ragdoll_weight_stuff"]
+	-- If we have stretch enabled but not stretch installed and weight installed, then we will
+	-- always use this function all the time to enable or disable stretch
+	local shouldSetStretch = true
+	if stretchWeightInstalled then
+		shouldSetStretch = stretchEnabled
+	end
+
 
 	local undoEntry = RagdollPoser.History:Start(ply)
 	for i = 1, entityCount do
@@ -99,6 +155,33 @@ local function sendSubPose(len, ply)
 		end
 
 		if IsValid(entity) then
+			-- Apply stretch
+			local isRagdoll = entity:GetClass():find("ragdoll", 1, true)
+			if isRagdoll then
+				-- Ragdoll Resizer entities have this method
+				if entity.SetStretch and stretchEnabled then
+					-- if we want to disable this, just right-click the resized ragdoll
+					entity:SetStretch(true)
+				else
+					if shouldSetStretch then
+						fallbackSetStretch(ply, entity, { stretchEnabled })
+						entity.RagdollWeightData = entity.RagdollWeightData or {}
+						local p = entity:GetPhysicsObject()
+
+						-- Ragdoll Weight stores default weights already, but let's store these just in case
+						entity.rgp_DefaultRagdollWeightData = entity.rgp_DefaultRagdollWeightData or {}
+						for i = 0, entity:GetPhysicsObjectCount() - 1 do
+							local po = entity:GetPhysicsObjectNum(i)
+							entity.rgp_DefaultRagdollWeightData[i] = entity.rgp_DefaultRagdollWeightData[i] or
+								(po:GetMass() or p:GetMass() or 0.01)
+							entity.RagdollWeightData[i] = stretchEnabled and 0.01 or
+								entity.rgp_DefaultRagdollWeightData[i]
+						end
+						fallbackSetWeight(ply, entity, entity.RagdollWeightData)
+					end
+				end
+			end
+
 			entity:SetNWBool("rgp_firstSpawned", false)
 			local class = entity:GetClass()
 			-- PhysUndo only supports one entity, so rather than making this

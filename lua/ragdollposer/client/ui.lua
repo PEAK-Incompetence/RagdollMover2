@@ -842,7 +842,7 @@ end
 
 RagdollPoser.Networking.BoneFreeze = RagdollPoser.Networking.DefineSender("BoneFreeze")
 
----@type table<Entity, VMatrix[]>
+---@type table<string, VMatrix[]>
 local poseBuffer = {}
 
 --- Show options for manipulating bones
@@ -1550,6 +1550,9 @@ function MGR:BuildCPanel(cpanel)
 	-- misc:SetExpanded(false)
 	local selection = misc:CheckBox("#tool.ragdollposer.selection", "ragdollposer_selection")
 	selection:SetTooltip("#tool.ragdollposer.selection.tooltip")
+	local selectionStretch = misc:CheckBox("#tool.ragdollposer.stretch", "ragdollposer_stretch")
+	selectionStretch:SetTooltip("#tool.ragdollposer.stretch.tooltip")
+
 	local skeleton = misc:CheckBox("#tool.ragdollposer.skeleton", "ragdollposer_skeleton")
 	skeleton:SetTooltip("#tool.ragdollposer.skeleton.tooltip")
 	local drawSelected = misc:CheckBox("#tool.ragdollposer.drawselected", "ragdollposer_drawselected")
@@ -2002,10 +2005,9 @@ function MGR:BuildCPanel(cpanel)
 		local selection = RagdollPoser.Selection:GetSelection()
 		-- If we've only selected one entity
 		if #selection == 2 then
-			local bone = selection[1]
-			local selectedEntity = selection[2]
-			---@cast bone integer
-			---@cast selectedEntity ClientEntity
+			local bone = selection[1] ---@as integer
+			local selectedEntity = selection[2] ---@as ClientEntity
+
 			positionEntry:SetTransform(convertTransformToStr(selectedEntity, bone, RagdollPoser.Gizmo.Mode.Translation))
 			rotationEntry:SetTransform(convertTransformToStr(selectedEntity, bone, RagdollPoser.Gizmo.Mode.Rotation))
 			scaleEntry:SetTransform(convertTransformToStr(selectedEntity, bone, RagdollPoser.Gizmo.Mode.Scale))

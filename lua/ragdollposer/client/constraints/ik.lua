@@ -574,8 +574,6 @@ function ik:EvaluatePose(entity, context)
 		return
 	end
 
-	-- FIXME: Descendant bones of a bone that has IK are locked in position.
-	-- These should be movable
 	local client = RagdollPoser.Entity:GetClientFromEntity(entity)
 	if not IsValid(client) then
 		return
@@ -735,12 +733,13 @@ function ik:EvaluatePose(entity, context)
 		end
 		---@cast parentMatrix VMatrix
 		for _, child in ipairs(client:GetChildBones(bone)) do
-			-- TODO: Check if the child bone we selected is what we want to move, so that we can move it however we want
-			-- without it being locked to its local pose
-			-- Also need to check IK chains as a child to an IK chain, but not a part of it
-
 			local localMatrix = self._poseLocals[child]
 			local childIndex = child + 1
+			-- Allow child bones to move
+			if context.selectedBoneMatrices[child] then
+				continue
+			end
+
 			if localMatrix and transforms[childIndex] then
 				if not isFiniteMatrix(transforms[childIndex]) or not isFiniteMatrix(localMatrix) then
 					return false, "non-finite propagation input", child

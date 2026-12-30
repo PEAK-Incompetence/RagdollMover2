@@ -272,11 +272,10 @@ function lock:EvaluatePose(entity, context)
 	parentMatrix:SetScale(LerpVector(influence, snapshot.parent:GetScale(), currentParent:GetScale()))
 
 	for bone, relativeMatrix in pairs(snapshot.locals) do
-		-- TODO: Check if we're selected at all. If we are, then we probably want to skip this
-		-- so we can move our bone however we want
-		-- Might need to do the same thing with descendant children bones so one of our gizmos
-		-- handles the parenting
-
+		-- Allow child bones to move
+		if context.selectedBoneMatrices[bone] then
+			continue
+		end
 		local matrix = childMatrices[bone + 1]
 		if matrix then
 			matrix:Set(parentMatrix * relativeMatrix)

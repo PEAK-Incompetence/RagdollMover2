@@ -291,6 +291,15 @@ function MGR.ServerEquipped(pl)
 		and tool:GetMode() == RagdollPoser.Mode
 end
 
+local funcClasses = {
+	["func_door"] = true
+}
+
+function MGR.CheckBrush(ent)
+	if not IsValid(ent) then return false end
+	return ent:GetBrushPlaneCount() > 0 or funcClasses[ent:GetClass()]
+end
+
 if CLIENT then
 	---[CLIENT]
 	---

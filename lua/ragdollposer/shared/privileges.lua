@@ -15,6 +15,11 @@ RagdollPoser.Privileges.List = {
 		MinAccess = "admin",
 		Description = "Allow users to select or manipulate entities through walls",
 	},
+	ragdollposer_brush = {
+		Name = "ragdollposer_brush",
+		MinAccess = "admin",
+		Description = "Allow users to select or manipulate brush entities",
+	},
 }
 
 ---@param ply Player

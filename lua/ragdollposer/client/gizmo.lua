@@ -146,11 +146,10 @@ local function setPositionFromSelection(selection)
 
 	local count = #selection * 0.5
 	for i = 1, #selection - 1, 2 do
-		local bone = selection[i]
-		local entity = selection[i + 1]
-		---@cast bone integer
-		---@cast entity Entity
-		local matrix = entity:GetBoneMatrix(bone)
+		local bone = selection[i] ---@as integer
+		local client = selection[i + 1] ---@as ClientEntity
+		local matrices = RagdollPoser.Entity:GetMatricesFromClient(client)
+		local matrix = matrices and matrices[bone + 1]
 
 		if matrix then
 			averagePos:Add(matrix:GetTranslation())
@@ -167,9 +166,10 @@ end
 ---@param selection table
 local function setAngleFromSelection(selection)
 	local count = #selection
-	local bone, entity = selection[count - 1], selection[count]
-	if entity then
-		local matrix = entity:GetBoneMatrix(bone)
+	local bone, client = selection[count - 1], selection[count]
+	if client then
+		local matrices = RagdollPoser.Entity:GetMatricesFromClient(client)
+		local matrix = matrices and matrices[bone + 1]
 		if matrix then
 			MGR:SetAngles(matrix:GetAngles())
 		end
@@ -475,7 +475,7 @@ function MGR:PreTransform()
 		if not self._transformedBoneSet[client][bone] then
 			self._transformedBoneSet[client][bone] = table.insert(self._transformedBones[client], bone)
 		end
-		for _, childBone in ipairs(client:GetChildBones(bone)) do
+		for _, childBone in ipairs(client:GetChildBones(bone) or {}) do
 			local childMatrix = boneMatrices[childBone + 1]
 			if childMatrix and m then
 				table.insert(storeLocal, { childBone, m:GetInverse() * childMatrix })
@@ -1205,7 +1205,7 @@ local function sendSubPose(selection)
 	local function addChildBones(entity, bone, arr, set)
 		table.insert(arr, bone)
 		set[bone] = true
-		for _, childBone in ipairs(entity:GetChildBones(bone)) do
+		for _, childBone in ipairs(entity:GetChildBones(bone) or {}) do
 			if not set[childBone] then
 				addChildBones(entity, childBone, arr, set)
 			end
@@ -1297,7 +1297,7 @@ function MGR:ResetSelected(transformType, bone, entity, children)
 					return
 				end
 
-				for _, childBone in ipairs(client:GetChildBones(parentBone)) do
+				for _, childBone in ipairs(client:GetChildBones(parentBone) or {}) do
 					local childMatrix = matrices[childBone + 1]
 					if childMatrix then
 						childMatrix:SetScale(Vector(1, 1, 1))
@@ -1322,7 +1322,7 @@ function MGR:ResetSelected(transformType, bone, entity, children)
 					return
 				end
 
-				for _, childBone in ipairs(client:GetChildBones(parentBone)) do
+				for _, childBone in ipairs(client:GetChildBones(parentBone) or {}) do
 					local childMatrix = matrices[childBone + 1]
 					if childMatrix then
 						local d = defaultPose[childBone + 1]
@@ -1385,7 +1385,7 @@ function MGR:ResetSelected(transformType, bone, entity, children)
 						return
 					end
 
-					for _, childBone in ipairs(client:GetChildBones(parentBoneToRestore)) do
+					for _, childBone in ipairs(client:GetChildBones(parentBoneToRestore) or {}) do
 						local childMatrix = matrices[childBone + 1]
 						local localMatrix = descendantLocals[childBone]
 						-- TODO: Check for lock constraints. Those shouldn't move
@@ -1438,7 +1438,7 @@ function MGR:ScaleZero(bone, client, children)
 		end
 	end
 	local function scaleDescendantZero(parentBone)
-		for _, childBone in ipairs(client:GetChildBones(parentBone)) do
+		for _, childBone in ipairs(client:GetChildBones(parentBone) or {}) do
 			handleScale(childBone)
 			scaleDescendantZero(childBone)
 		end
@@ -1497,7 +1497,7 @@ local function onLeftClickDown(x, y, tr)
 				local phys = eyeTrace.PhysicsBone
 				if phys then
 					local bone = entity:TranslatePhysBoneToBone(phys)
-					RagdollPoser.Selection:SelectOne(bone >= 0 and bone or 0, client, input.IsShiftDown())
+					RagdollPoser.Selection:SelectOne(bone and bone >= 0 and bone or 0, client, input.IsShiftDown())
 				end
 			end
 		end

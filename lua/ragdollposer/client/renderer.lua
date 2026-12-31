@@ -409,6 +409,8 @@ function MGR:ResetHoverScale()
     end
 end
 
+local brushCheck = GetConVar("ragdollposer_brush")
+
 function MGR:DrawTraced()
     if not RagdollPoser.Gizmo:IsEnabled() then return end
 
@@ -417,6 +419,12 @@ function MGR:DrawTraced()
     local physColor = self._themeProps.boneTypeToColor[0]
     local outlineColor = self._themeProps.outlineColor
     local outlineWidth = self._themeProps.outlineWidth
+    brushCheck = brushCheck or GetConVar("ragdollposer_brush")
+
+    if RagdollPoser.Helpers.CheckBrush(entity) and (brushCheck and not brushCheck:GetBool()) or (not brushCheck) then
+        return
+    end
+
     -- Only show entities that aren't selected
     if IsValid(entity) and RagdollPoser.Filter:Check(entity) and RagdollPoser.UI:IsHoveringWorld() and not self._hovering then
         local physBone = eyeTrace.PhysicsBone

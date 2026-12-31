@@ -372,7 +372,7 @@ local function clientBoneManipulator(self, numbones, staticProp)
 	local renderBounds = MGR.EntityRenderBounds[entity]
 	local static = static:GetBool()
 	local isMoving = RagdollPoser.Gizmo:IsMoving() or RagdollPoser.Gizmo:IsOperating()
-	local mdlScale = entity:GetModelScale()
+	local mdlScale = entity:GetModelScale() or 1
 	modelScaleVector:SetUnpacked(mdlScale, mdlScale, mdlScale)
 
 	if not matrixSet then
@@ -387,7 +387,7 @@ local function clientBoneManipulator(self, numbones, staticProp)
 		if shouldUpdate or (not static and not isMoving) then
 			entity:CopyBoneMatrix(b, m)
 			renderBounds[1], renderBounds[2] = entity:GetRenderBounds()
-			if checkShadowDisabled(entity) then
+			if checkShadowDisabled(entity) or RagdollPoser.Helpers.CheckBrush(entity) then
 				m:SetTranslation(entity:GetPos())
 				m:SetAngles(entity:GetAngles())
 			end
@@ -427,7 +427,6 @@ end
 MGR.StaticProps = MGR.StaticProps or {}
 local function updateStaticProps()
 	local staticProps = MGR.StaticProps
-	-- TODO: Support scaling static props (they don't scale at all)
 	for i = 1, #staticProps do
 		local clientProp = staticProps[i] --[[@as ClientEntity]]
 		MGR:ExposeBones(clientProp)
@@ -484,11 +483,15 @@ function MGR:CreateEntities()
 		-- 11/30/2026: ModelInfo goes nil for a certain model class of bonemerged items.
 		-- Which one?
 		local isStaticProp = modelInfo and modelInfo.StaticProp
-		if isStaticProp then
+		-- Force brushes like func_door with a bone count of 1 (when they have none)
+		-- so that the rest of the system can move the gizmo around
+		local doStatic = isStaticProp or RagdollPoser.Helpers.CheckBrush(entity)
+		if doStatic then
 			-- Static props bone manipulators build bone positions, so we get hook to do that for us.
 			table.insert(self.StaticProps, client)
 		end
-		clientBoneManipulator(client, client:GetBoneCount(), isStaticProp)
+		local boneCount = doStatic and 1 or entity:GetBoneCount()
+		clientBoneManipulator(client, boneCount, true)
 
 		entity.rgp_index = i
 

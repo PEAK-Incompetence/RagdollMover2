@@ -1552,6 +1552,8 @@ function MGR:BuildCPanel(cpanel)
 	selection:SetTooltip("#tool.ragdollposer.selection.tooltip")
 	local selectionStretch = misc:CheckBox("#tool.ragdollposer.stretch", "ragdollposer_stretch")
 	selectionStretch:SetTooltip("#tool.ragdollposer.stretch.tooltip")
+	local allowBrushSelection = misc:CheckBox("#tool.ragdollposer.brush", "ragdollposer_brush")
+	allowBrushSelection:SetTooltip("#tool.ragdollposer.brush.tooltip")
 
 	local skeleton = misc:CheckBox("#tool.ragdollposer.skeleton", "ragdollposer_skeleton")
 	skeleton:SetTooltip("#tool.ragdollposer.skeleton.tooltip")

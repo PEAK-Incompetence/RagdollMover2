@@ -28,6 +28,7 @@ TOOL.ClientConVar["children_scale"] = 1
 TOOL.ClientConVar["children_move"] = 1
 TOOL.ClientConVar["children_rotate"] = 1
 TOOL.ClientConVar["stretch"] = 0
+TOOL.ClientConVar["brush"] = 0
 
 --Thing from legacy so we can get (Advanced) Camera support
 ---@param pl Player
@@ -47,6 +48,15 @@ local function EyePosAng(pl, viewent)
 	local lookang = pl:GetAimVector():Angle()
 	return eyepos, lookang
 end
+
+-- Use Random Array Tool's method to allow brush entity selection
+-- Then we'll use CPPI for the other CanTool stuff
+local function OverrideCanTool(player, trace, tool)
+	if (tool == "ragdollposer") then
+		return true
+	end
+end
+hook.Add("CanTool", "RagdollPoser_OverrideCanTool", OverrideCanTool)
 
 ---@param tr TraceResult
 function TOOL:LeftClick(tr)
@@ -89,6 +99,10 @@ function TOOL:LeftClick(tr)
 		return false
 	end
 
+	if not self:GetClientBool("brush") and RagdollPoser.Helpers.CheckBrush(entity) then
+		return false
+	end
+
 	local entitySet = data.SelectedEntitySet
 	local phys = tr.PhysicsBone
 	if
@@ -110,7 +124,7 @@ function TOOL:LeftClick(tr)
 		end
 
 		-- Send entity info to the client
-		local bone = math.max(entity:TranslatePhysBoneToBone(phys), 0)
+		local bone = math.max(entity:TranslatePhysBoneToBone(phys) or 0, 0)
 		RagdollPoser.Data:RefreshEntities(pl, entity, bone, constrainedList, constraints)
 		RagdollPoser.Data:UpdatePhysBoneCount(entity, entity:GetPhysicsObjectCount())
 		RagdollPoser.Data:Update(pl, entity, bone, constrainedList, constrainedTab)

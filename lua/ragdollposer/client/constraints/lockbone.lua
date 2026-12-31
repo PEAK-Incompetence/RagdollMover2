@@ -177,10 +177,8 @@ function lock:PreEvaluate(entity)
 		or not IsValid(childTarget)
 		or not isnumber(parentBone)
 		or parentBone < 0
-		or parentBone >= parentTarget:GetBoneCount()
 		or not isnumber(childBone)
 		or childBone < 0
-		or childBone >= childTarget:GetBoneCount()
 	then
 		return
 	end
@@ -226,7 +224,7 @@ function lock:PreEvaluate(entity)
 			transformedBones[#transformedBones + 1] = bone
 		end
 
-		for _, child in ipairs(childClient:GetChildBones(bone)) do
+		for _, child in ipairs(childClient:GetChildBones(bone) or {}) do
 			capture(child)
 		end
 	end
@@ -271,9 +269,14 @@ function lock:EvaluatePose(entity, context)
 	parentMatrix:SetAngles(LerpAngle(influence, snapshot.parent:GetAngles(), currentParent:GetAngles()))
 	parentMatrix:SetScale(LerpVector(influence, snapshot.parent:GetScale(), currentParent:GetScale()))
 
+	local childClient = RagdollPoser.Entity:GetClientFromEntity(childTarget)
+	local transformedChildBones = context.transformedByClient
+		and childClient
+		and context.transformedByClient[childClient]
+
 	for bone, relativeMatrix in pairs(snapshot.locals) do
 		-- Allow child bones to move
-		if context.selectedBoneMatrices[bone] then
+		if transformedChildBones and transformedChildBones[bone] then
 			continue
 		end
 		local matrix = childMatrices[bone + 1]

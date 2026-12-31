@@ -25,7 +25,7 @@ local MGR = RagdollPoser.ClientTransformer or {}
 ---@param entity Entity
 ---@param bone integer
 ---@param matrix VMatrix
-local function fixAngleOffset(entity, bone, matrix)
+function MGR.FixAngleOffset(entity, bone, matrix)
 	local m1 = Matrix()
 	m1:Rotate(entity:GetAngles())
 	local m2 = Matrix()
@@ -39,6 +39,27 @@ local function fixAngleOffset(entity, bone, matrix)
 	end
 end
 
+function MGR.FixOffset(entity, bone, matrix)
+	local m1 = Matrix()
+	m1:Translate(entity:GetPos())
+	m1:Rotate(entity:GetAngles())
+	local m2 = Matrix()
+	local boneMatrix = entity:GetBoneMatrix(bone)
+	m2:Translate(boneMatrix and boneMatrix:GetTranslation() or entity:GetPos())
+	m2:Rotate(boneMatrix and boneMatrix:GetAngles() or entity:GetAngles())
+	local offset = m2:GetInverse() * m1
+	local trace = offset:GetField(1, 1) + offset:GetField(2, 2) + offset:GetField(3, 3)
+	local difference = math.acos(math.Clamp((trace - 1) * 0.5, -1, 1))
+	if difference >= 1e-6 then
+		local newMatrix = matrix * offset
+		matrix:SetTranslation(newMatrix:GetTranslation())
+		matrix:SetAngles(newMatrix:GetAngles())
+	end
+end
+
+local fixAngleOffset = MGR.FixAngleOffset
+local fixOffset = MGR.FixOffset
+
 local IDENTITY_MATRIX = Matrix()
 IDENTITY_MATRIX:Identity()
 local boneMatrix = Matrix()
@@ -48,7 +69,7 @@ local function genericPhysics(entity, client, bones, matrices)
 	local staticProp = RagdollPoser.Helpers.IsStaticProp(entity)
 	for _, b in ipairs(bones) do
 		net.WriteUInt(b, RagdollPoser.Constants.MAX_BONE_BITS)
-		local matrix = matrices[b + 1]
+		local matrix = matrices[b + 1] * IDENTITY_MATRIX
 
 		local physbone = RagdollPoser.Helpers.BoneToPhysBone(entity, b)
 		if physbone >= 0 then
@@ -56,7 +77,8 @@ local function genericPhysics(entity, client, bones, matrices)
 			if not staticProp then
 				-- TODO: Do all static props not suffer from angle offsets? Some bones could just
 				-- be named static_prop but may not be compiled with $staticprop
-				fixAngleOffset(entity, b, matrix)
+				-- fixAngleOffset(entity, b, matrix)
+				fixOffset(entity, b, matrix)
 			end
 			net.WriteMatrix(matrix)
 		else
@@ -119,8 +141,7 @@ function MGR:RestoreDefaults()
 			local clientParent = IsValid(parent) and RagdollPoser.Entity:GetClientFromEntity(parent)
 			for _, b in ipairs(bones) do
 				net.WriteUInt(b, RagdollPoser.Constants.MAX_BONE_BITS)
-				local matrix = matrices[b + 1]
-
+				local matrix = matrices[b + 1] * IDENTITY_MATRIX
 				if b == 0 then
 					boneMatrix:Set(matrix)
 					if IsValid(clientParent) then
@@ -163,6 +184,11 @@ function MGR:RestoreDefaults()
 						boneMatrix:Rotate(finalLocal:GetAngles())
 					end
 
+					-- Only apply offsets to unparented entities
+					if not IsValid(entity:GetParent()) then
+						fixOffset(entity, b, boneMatrix)
+					end
+
 					net.WriteMatrix(boneMatrix)
 				else
 					RagdollPoser.Helpers.GetNonPhysicalBonePose(client, b, boneMatrix)
@@ -176,7 +202,7 @@ function MGR:RestoreDefaults()
 			-- FIXME: Animated Props jitter when I have this enabled. Probably cause of SetupBones?
 			for _, b in ipairs(bones) do
 				net.WriteUInt(b, RagdollPoser.Constants.MAX_BONE_BITS)
-				local matrix = matrices[b + 1]
+				local matrix = matrices[b + 1] * IDENTITY_MATRIX
 
 				if b == 0 then
 					local rootMatrix = entity:GetBoneMatrix(0)
@@ -242,6 +268,24 @@ function MGR:RestoreDefaults()
 				net.WriteMatrix(boneMatrix)
 			end
 		end,
+		func_brush = function(entity, client, bones, matrices)
+			for _, b in ipairs(bones) do
+				net.WriteUInt(b, RagdollPoser.Constants.MAX_BONE_BITS)
+				local matrix = matrices[b + 1] * IDENTITY_MATRIX
+				local physbone = RagdollPoser.Helpers.BoneToPhysBone(entity, b)
+				if physbone >= 0 or RagdollPoser.Helpers.CheckBrush(entity) then
+					-- Send world transforms and everything
+					if not staticProp then
+						fixOffset(entity, b, matrix)
+					end
+					net.WriteMatrix(matrix)
+				else
+					RagdollPoser.Helpers.GetNonPhysicalBonePose(client, b, boneMatrix)
+					boneMatrix:SetScale(matrix:GetScale())
+					net.WriteMatrix(boneMatrix)
+				end
+			end
+		end,
 	}
 end
 
@@ -268,7 +312,9 @@ local aliases = {
 	phys_bonemerge = "ent_bonemerged",
 	phys_bonemerge_parent = "ent_bonemerged",
 	ent_peplus_grip = "prop_effect",
-	ent_peplus = "prop_dynamic"
+	ent_peplus = "prop_dynamic",
+	func_door = "func_brush",
+	prop_door_rotating = "func_brush",
 }
 
 function MGR:SendTransform(entity, bones)
@@ -279,6 +325,9 @@ function MGR:SendTransform(entity, bones)
 	end
 	if string.find(class, "weapon_") then
 		class = "ent_bonemerged"
+	end
+	if string.find(class, "edit_") then
+		class = "prop_physics"
 	end
 
 	local func = self.EntityMap[class]

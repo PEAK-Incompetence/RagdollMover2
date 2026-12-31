@@ -474,6 +474,12 @@ end
 function MGR.GetConstrainedEntities(entity)
 	local constrainedTab = constraint.GetAllConstrainedEntities(entity)
 	local constrainedList = {}
+	for _, ent in ipairs(entity:GetChildren() or {}) do
+		if MGR.ValidateModelEntity(ent) and not constrainedTab[ent] then
+			table.insert(constrainedList, ent)
+		end
+	end
+
 	for _, ent in pairs(constrainedTab or {}) do
 		if MGR.ValidateModelEntity(ent) then
 			table.insert(constrainedList, ent)

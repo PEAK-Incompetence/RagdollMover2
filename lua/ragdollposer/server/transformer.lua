@@ -122,6 +122,23 @@ function MGR:RestoreDefaults()
 			genericManipulate(entity, bones, boneSet, matrices)
 		end,
 		ent_bonemerged = genericManipulate,
+		func_brush = function(entity, bones, boneSet, matrices)
+			local index = boneSet[0]
+			local rootMatrix = matrices[0]
+			if rootMatrix then
+				entity:SetPos(rootMatrix:GetTranslation())
+				entity:SetAngles(rootMatrix:GetAngles())
+				local physObj = entity:GetPhysicsObject()
+				if physObj then
+					physObj:SetPos(rootMatrix:GetTranslation())
+					physObj:SetAngles(rootMatrix:GetAngles())
+					physObj:Wake()
+				end
+				table.remove(bones, index)
+				matrices[0] = nil
+			end
+			genericManipulate(entity, bones, boneSet, matrices)
+		end
 	}
 end
 
@@ -146,7 +163,9 @@ local aliases = {
 	phys_bonemerge = "ent_bonemerged",
 	phys_bonemerge_parent = "ent_bonemerged",
 	ent_peplus_grip = "prop_effect",
-	ent_peplus = "prop_dynamic"
+	ent_peplus = "prop_dynamic",
+	func_door = "func_brush",
+	prop_door_rotating = "func_brush",
 }
 
 ---@param class string
@@ -161,6 +180,9 @@ function MGR:DoTransform(class, entity, bones, boneSet, matrices)
 	end
 	if string.find(class, "weapon_") then
 		class = "prop_dynamic"
+	end
+	if string.find(class, "edit_") then
+		class = "prop_physics"
 	end
 
 	local func = self.EntityMap[class]

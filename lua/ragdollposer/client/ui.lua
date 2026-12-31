@@ -1411,6 +1411,11 @@ local function openConstraintBrowser(MGR)
 			end
 		end
 
+		function fileBrowser:OnDoubleClick(filePath)
+			-- QOL that just runs the save:DoClick function
+			load:DoClick()
+		end
+
 		load:Dock(RIGHT)
 		load:DockMargin(0, 0, 2, 0)
 		save:Dock(RIGHT)

@@ -203,6 +203,21 @@ local checkerMat2 = CreateMaterial("ghost_bayer4x4_mat2", "UnlitGeneric", {
 
 local texMatrix = Matrix()
 
+---Check if we're being highlighted in SMH. If we don't check, then
+---the whole screen will fill with green.
+---
+---SMH must exist, otherwise this will just short circuit to false
+---@param entity Entity
+local function filterSMHHalo(entity)
+	return
+		SMH
+		-- Below checks if we're using the beta or not. Beta replaces SMH.State.Entity with a table instead of the entity itself
+		and
+		((istable(SMH.State.Entity) and SMH.State.Entity[entity]) or (isentity(SMH.State.Entity) and SMH.State.Entity == entity))
+		and SMH.Controller.ShouldHighlight
+		and SMH.Controller.ShouldHighlight()
+end
+
 local screenVector = Vector(ScrW() * 0.25, ScrH() * 0.25, 1)
 ---Likely not compatible with other addons that enforce render override
 ---@param self RGPEntity
@@ -215,10 +230,9 @@ local function entityRenderOverride(self, flags)
 	local isMoving = RagdollPoser.Gizmo:IsMoving() or RagdollPoser.Gizmo:IsOperating()
 	if not doGhost:GetBool() and isMoving then return end
 	if halo.RenderedEntity() == self then return end
-	if SMH and SMH.State.Entity[self] and SMH.Controller.ShouldHighlight and SMH.Controller.ShouldHighlight() then
-		return
-			self:DrawModel(flags)
-	end -- SMH related
+	if filterSMHHalo(self) then
+		return self:DrawModel(flags)
+	end
 
 	-- 1. Map the 4x4 Bayer pattern 1:1 to screen pixels (w / 4, h / 4)
 	local w, h = ScrW(), ScrH()

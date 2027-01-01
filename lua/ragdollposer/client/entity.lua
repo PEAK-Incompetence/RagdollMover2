@@ -213,7 +213,9 @@ local function entityRenderOverride(self, flags)
 	end
 
 	local isMoving = RagdollPoser.Gizmo:IsMoving() or RagdollPoser.Gizmo:IsOperating()
-	if halo.RenderedEntity() == self or not doGhost:GetBool() and isMoving then return end
+	if not doGhost:GetBool() and isMoving then return end
+	if halo.RenderedEntity() == self then return end
+	if SMH.State.Entity[self] and SMH.Controller.ShouldHighlight() then return self:DrawModel(flags) end -- SMH related
 
 	-- 1. Map the 4x4 Bayer pattern 1:1 to screen pixels (w / 4, h / 4)
 	local w, h = ScrW(), ScrH()
